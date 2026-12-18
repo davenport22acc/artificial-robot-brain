@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Public EEG experiment · Robot brain</title>
+<style>
+*{box-sizing:border-box}
+body{background:#10181a;color:#ecf0ea;font:16px/1.5 system-ui,sans-serif;margin:0}
+main{width:min(980px,92%);margin:5vh auto}
+h1{font-size:clamp(2rem,4vw,3rem);line-height:1.1;letter-spacing:-.035em;margin:12px 0}
+p,small,footer{color:#bacbc9;max-width:78ch}
+h2{font-size:1.15rem;margin:0}
+header,section{padding:24px 0;border-bottom:1px solid #364445}
+aside{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+b{color:#9fe0c4}
+button{color:#ddede7;background:transparent;border:1px solid #516966;border-radius:20px;padding:8px 14px;cursor:pointer;font:inherit}
+button[aria-pressed=true]{color:#102a25;background:#9fe0c4}
+.row{display:grid;grid-template-columns:8.5em 1fr 5em;align-items:center;gap:12px;margin:14px 0;font-variant-numeric:tabular-nums}
+.row strong{text-align:right}
+.track{background:#243335;border-radius:3px;overflow:hidden}
+.bar{height:16px;background:#87bcbc}
+.pain{background:#f4b682}
+table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
+td,th{padding:12px 4px;border-bottom:1px solid #314143}
+th:first-child,td:first-child{text-align:left}
+footer{padding:22px 0;font-size:.92em}
+a{color:#a7dfca}
+@media(max-width:550px){table{font-size:.77rem}.row{font-size:.86rem;gap:5px}}
+</style>
+<main>
+<header>
+<b>ROBOT BRAIN &nbsp; / &nbsp; PUBLIC EEG PILOT</b>
+<h1>Does the internal signal change what the robot does?</h1>
+<p>Recorded results from 16 held-out people. Each person watched four different videos. We replayed each EEG recording with three simulation seeds and compared two copies of the same robot.</p>
+<small>Exploratory analysis · 30 training participants · 300 simulated neurons · No live headset</small>
+</header>
+<section>
+<aside><h2>How often did the robot offer help?</h2>
+<div role="group" aria-label="Receptor condition">
+<button id="on" aria-pressed="true">Receptor on</button>
+<button id="off" aria-pressed="false">Blocked</button>
+</div></aside>
+<div id="bars" aria-live="polite"></div>
+<p id="effect">Loading saved measurements…</p>
+<small>Each bar summarizes 48 decisions. Both copies receive the same EEG, noise and ATP charge. Blocking removes the added current to the modulation and offer-help cells. We designed that connection.</small>
+</section>
+<section>
+<h2>What happened inside the simulated brain?</h2>
+<p>When the second group of neurons fires faster than the first, the model releases a synthetic signal. The signal decays over time. Release costs a small amount of simulated ATP.</p>
+<table><thead><tr><th>Video condition</th><th>Firing gap<br>Hz</th><th>Release<br>0–1</th><th>ATP spent<br>mM per cell</th></tr></thead><tbody id="internal"></tbody></table>
+<p id="interpretation"></p>
+</section>
+<footer>These measurements cover responses to the same videos on new people. They cannot establish subjective feeling, distinguish all video effects from emotion, or show that an offer actually helped. <a href="https://github.com/huytungst/EEGEmotions-27">EEGEmotions-27, Phuong et al.</a> · <a href="emotion-results.json">Aggregate results</a></footer>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const pct = n => (100*n).toFixed(1)+"%";
+const keys = [["calm","Calm"],["empathic_pain","Empathic pain"],["fear","Fear"],["sadness","Sadness"]];
+function display(report){
+  const values = report.mean_by_condition;
+  function show(on) {
+    el("on").setAttribute("aria-pressed",String(on));
+    el("off").setAttribute("aria-pressed",String(!on));
+    const metric = on?"help":"blocked_help";
+    el("bars").innerHTML=keys.map(([key,label])=>{
+      const value=pct(values[key][metric]);
+      return '<div class="row"><span>'+label+'</span><div class="track"><div class="bar '+(key==="empathic_pain"?"pain":"")+'" style="width:'+value+'"></div></div><strong>'+value+'</strong></div>';
+    }).join("");
+    const delta=100*(values.empathic_pain[metric]-values.calm[metric]);
+    el("effect").textContent="Empathic pain minus calm was "+(delta>0?"+":"")+delta.toFixed(1)+" percentage points. Switching the receptor changed "+report.decisions_changed+" of "+report.decisions_total+" paired decisions across all four conditions.";
+  }
+  el("on").onclick=()=>show(true);
+  el("off").onclick=()=>show(false);
+  el("internal").innerHTML=keys.map(([k,label])=>{
+    const v=values[k];
+    return "<tr><td>"+label+"</td><td>"+v.margin_hz.toFixed(2)+"</td><td>"+v.released.toFixed(3)+"</td><td>"+v.atp_cost_mM.toFixed(4)+"</td></tr>";
+  }).join("");
+  const interval=report.help_pain_minus_calm.participant_bootstrap_95;
+  el("interpretation").textContent="The 95% participant bootstrap interval for the difference in offers with receptors on spans "+(100*interval[0]).toFixed(1)+" to "+(100*interval[1]).toFixed(1)+" percentage points.";
+  show(true);
+}
+fetch("emotion-results.json").then(r=>r.json()).then(display).catch(()=>{el("effect").textContent="Serve this page with the local brain service to load the results.";});
+</script>
+</html>

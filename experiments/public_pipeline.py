@@ -71,7 +71,13 @@ def main():
         "--eeg-python", default=sys.executable, help="Python with requirements-eeg.txt"
     )
     parser.add_argument("--local", action="store_true", help="Use verified data/tiny")
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--emotion",
+        action="store_true",
+        help="Run the independent EEGEmotions-27 experiment",
+    )
+    mode.add_argument(
         "--check-only",
         action="store_true",
         help="Exercise the trained public replay only",
@@ -82,7 +88,11 @@ def main():
         def run(python, module, *flags):
             subprocess.run([python, "-u", "-m", module, *flags], check=True)
 
-        run(args.eeg_python, "eeg.public_windows", *(["--local"] if args.local else []))
+        local = ["--local"] if args.local else []
+        if args.emotion:
+            run(args.eeg_python, "eeg.emotion_windows", *local)
+        if not args.emotion or not CALIBRATION.exists():
+            run(args.eeg_python, "eeg.public_windows", *local)
         if not CALIBRATION.exists():
             run(
                 args.eeg_python,
@@ -92,6 +102,10 @@ def main():
                 *(["--model", "data/tiny"] if args.local else []),
             )
             run(sys.executable, "eeg.calibrate", "--out", str(CALIBRATION.parent))
+        if args.emotion:
+            run(sys.executable, "eeg.emotion")
+            run(sys.executable, "experiments.emotion")
+            return
         run(sys.executable, "eeg.learn")
         run(sys.executable, "experiments.public_adapter")
         print("Evaluation saved in", OUT / "report.json")

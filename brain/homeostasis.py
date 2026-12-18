@@ -70,7 +70,7 @@ class AdaptiveBrain(SpikingCore):
         self.energy = max(0, self.energy - ms * 0.000001)
         self.fatigue = max(0, self.fatigue - ms * 0.000002)
 
-    def observe(self, distress, record=False):
+    def observe(self, distress, record=False, *, stimulus=None):
         if self.pending:
             raise ValueError("Remeasure or skip the pending decision first")
         if not 0 <= distress <= 1:
@@ -83,7 +83,9 @@ class AdaptiveBrain(SpikingCore):
         stored = self.weights[MEMORY, OUTPUT]
         try:
             self.weights[MEMORY, OUTPUT] = stored * release
-            spikes, trace = self.simulate(400, distress=distress, record=record)
+            spikes, trace = self.simulate(
+                400, distress=distress, record=record, stimulus=stimulus
+            )
         finally:
             self.weights[MEMORY, OUTPUT] = stored
         choices = [name for name in ACTIONS if COST[name] <= self.energy]

@@ -70,11 +70,7 @@ class Adapter:
     def currents(self, embedding):
         fractions = self.predict(embedding)
         hz = np.clip(40 + 120 * (fractions - self.center).ravel(), 5, 75)
-        ticks = np.arange(DURATION + 1)[:, None]
-        pulses = np.diff(np.floor(ticks * hz / 1000 + PHASE), axis=0)
-        current = np.zeros((DURATION, N))
-        current[:, INPUTS] = 90 * pulses
-        return current
+        return pulse_currents(hz)
 
     def present(self, brain, embedding):
         """One compressed sensory presentation. No rating, reward or action label."""
@@ -110,17 +106,33 @@ def validate_header(data):
         )
 
 
+def pulse_currents(hz):
+    validate("pulse rates", hz, (24,))
+    if np.any((hz < 0) | (hz > 1000)):
+        raise ValueError("Invalid pulse rate")
+    ticks = np.arange(DURATION + 1)[:, None]
+    pulses = np.diff(np.floor(ticks * hz / 1000 + PHASE), axis=0)
+    current = np.zeros((DURATION, N))
+    current[:, INPUTS] = 90 * pulses
+    return current
+
+
 def teach(brain, pre, rates, closed):
+    """Eye-state training. The second bank represents closed eyes."""
+    teach_banks(brain, pre, rates, closed)
+
+
+def teach_banks(brain, pre, rates, target):
     """Local, supervised delta update on existing excitatory edges only."""
     if brain.version != 4 or brain.pending or not brain.plastic or brain.coupling <= 0:
         raise ValueError("Training requires an idle plastic v4 brain with coupling")
     validate("afferent spikes", pre, (24,))
     validate("bank rates", rates, (2,))
-    if closed not in (0, 1):
-        raise ValueError("Expected open or closed label")
-    # Positive margins represent closed eyes. Use measured spikes rather
+    if target not in (0, 1):
+        raise ValueError("Expected binary bank target")
+    # Positive margins represent the second bank. Use measured spikes rather
     # than requested pulse rates to allow transmission failures.
-    error = (2 * int(closed) - 1) - np.clip((rates[1] - rates[0]) / 12, -1, 1)
+    error = (2 * int(target) - 1) - np.clip((rates[1] - rates[0]) / 12, -1, 1)
     activity = np.clip((pre - 40) / 30, -1, 1)
     delta = 0.08 * error * np.outer(activity, np.repeat([-1, 1], 24))
     w = brain.social_edges[EDGES]

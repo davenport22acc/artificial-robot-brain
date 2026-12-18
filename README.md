@@ -2,7 +2,7 @@
 
 A research project testing whether a robot can learn to respond to someone else's distress. The spiking circuit chooses an action. A separate application can use Mazed to express it.
 
-The **v4 adaptive circuit** simulates 300 cells with branching dendrites, voltage-gated ion channels, delayed axons and local ATP production and use. The base calibration uses public EEG to set two synaptic decay parameters. The optional [eight-channel EEG adapter](docs/public-adapter.md) also trains connections between simulated neurons. The behavior experiments supply a simulated distress score directly. They do not decode feelings from EEG.
+The **v4 adaptive circuit** simulates 300 cells with branching dendrites, voltage-gated ion channels, delayed axons and local ATP production and use. The base calibration uses public EEG to set two synaptic decay parameters. The optional [eight-channel EEG adapter](docs/public-adapter.md) also trains connections between simulated neurons. The [public emotion experiment](#can-recorded-empathic-pain-change-the-robots-behavior) drives a simulated response from EEG alone. The interactive voice service continues to use explicit ratings.
 
 **Can it feel?** We can measure a change in the robot's internal state, how long it lasts and whether interfering with it changes a choice. Even a positive result on all three tests would leave subjective experience unresolved. In v4, interrupting the social pathway changed **0 of 20** trained high-distress choices. See [the intervention results](#does-the-internal-state-guide-behavior).
 
@@ -212,6 +212,46 @@ We will tune circuit parameters on one set of recordings and test the resulting 
 ### Meta Universal Brain Model
 
 We use [Meta's Universal Brain Model Tiny](https://huggingface.co/facebook/universal-brain-tiny) as a frozen EEG encoder. Our training changes the input projection, and a separate calibration changes the simulated synaptic currents. The action learner receives no EEG-derived emotion label.
+
+### Can recorded empathic pain change the robot's behavior?
+
+**Yes, in an exploratory replay.** For EEG recorded during empathic-pain videos, the robot offered help on **36 of 48** simulated decisions (75.0%). For calm videos it offered help on **23 of 48** (47.9%). The same comparison with the simulated receptor blocked was 14 versus 13 offers. We designed the receptor to favor offering help. The experiment demonstrates a functional pathway from recorded EEG to action. Whether the robot has a subjective experience remains unknown.
+
+[Interactive results on the local service](http://127.0.0.1:8766/emotion.html) · [Aggregate measurements](web/emotion-results.json) · [Experimental methods and limitations](docs/emotion.md)
+
+```mermaid
+flowchart LR
+    E[24 seconds of public EEG] --> U[Frozen UBM Tiny]
+    U --> P[Learned paired projections]
+    P --> S[24 sensory cells]
+    S -->|570 trained synapses| B[Two banks of 24 cells]
+    B -->|Difference in firing rates| M[Decaying synthetic signal]
+    M --> C[Small ATP cost in 60 cells]
+    M -->|Switchable receptor| A[Action competition]
+    A --> R[Listen, offer help or recharge]
+```
+
+We used [EEGEmotions-27](https://github.com/huytungst/EEGEmotions-27/tree/4b8c590e227b2dee179741664acb623991d14f15) by Phuong et al. The release includes trials with strong self-reported target emotions. We trained on 30 people's calm and empathic-pain recordings. **16 different people** supplied the test recordings. Fear and sadness were additional test conditions. Three simulation seeds per recording give 48 decisions per condition. There are still only 16 test participants.
+
+| Condition | Firing gap (Hz) | Signal released (0–1) | Simulated ATP cost (mM per affect cell) | Offered help | With receptor blocked |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Calm | −1.37 | 0.161 | 0.0097 | 47.9% | 27.1% |
+| Empathic pain | +2.23 | 0.301 | 0.0181 | 75.0% | 29.2% |
+| Fear | +0.12 | 0.181 | 0.0108 | 54.2% | 31.3% |
+| Sadness | −1.79 | 0.132 | 0.0079 | 54.2% | 33.3% |
+
+- **EEG decoding.** On the 32 calm and empathic-pain recordings, a simple amplitude classifier scored 50.0%, the learned UBM adapter alone 81.25%, the original circuit with that adapter 56.25% and the trained circuit 75.0%. The adapter alone performed best. The trained firing gap was larger for empathic pain in 12 of 16 pairs (two-sided sign test p = 0.077).
+- **Intervention.** With identical EEG, simulated physiology, ATP charge and noise, blocking the receptor changed 53 of 192 decisions. The difference in offers between empathic pain and calm fell from 27.1 to 2.1 percentage points. The active difference had a descriptive 95% participant bootstrap interval of +12.5 to +43.8 points.
+- **Failure and revision.** The [first circuit](docs/emotion-initial.json) saturated and offered help on every matched trial. We changed the input coding and normalized incoming weights after seeing those results. We reused the same 16 participants, so the revision needs a fresh test on new people and new videos.
+- **Continuous operation.** A separate run replayed 64 recordings without resetting the brain between decisions, saved and restored halfway through, and produced 47 offers, 6 listens and 11 recharges. No human outcome was available. We skipped reward learning.
+
+The signal and ATP cost are simulated. No biological neurotransmitter was measured, and the robot sustained no permanent damage. These results cannot separate the effects of video content, attention, movement and emotion. They also cannot establish that the offers helped anyone.
+
+Run from the repository root with the [two Python environments](docs/public-adapter.md#reproduce-from-the-repository-root). Add `--local` for the verified model in `data/tiny`.
+
+```powershell
+.\.venv\Scripts\python -m experiments.public_pipeline --emotion --eeg-python .\data\eeg-env\Scripts\python.exe
+```
 
 ### Train the eight-channel EEG adapter
 

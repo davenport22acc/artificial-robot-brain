@@ -1,0 +1,108 @@
+{
+  "dataset_commit": "4b8c590e227b2dee179741664acb623991d14f15",
+  "train_participants": 30,
+  "test_participants": 16,
+  "simulation_seeds": [
+    101,
+    102,
+    103
+  ],
+  "changed_synapses": 570,
+  "amplitude_only": {
+    "accuracy": 0.5,
+    "pain_above_calm": 7,
+    "ties": 0,
+    "two_sided_sign_p": 0.803619384765625
+  },
+  "adapter_only": {
+    "accuracy": 0.8125,
+    "pain_above_calm": 14,
+    "ties": 0,
+    "two_sided_sign_p": 0.004180908203125
+  },
+  "original_synapses": {
+    "accuracy": 0.625,
+    "pain_above_calm": 11,
+    "ties": 0,
+    "two_sided_sign_p": 0.210113525390625
+  },
+  "learned_synapses": {
+    "accuracy": 0.5,
+    "pain_above_calm": 12,
+    "ties": 0,
+    "two_sided_sign_p": 0.076812744140625
+  },
+  "mean_by_condition": {
+    "calm": {
+      "original_margin_hz": -1.3744212962962967,
+      "margin_hz": 55.911458333333336,
+      "released": 0.9998810296536025,
+      "atp_cost_mM": 0.059992861779216144,
+      "remaining": 0.7164460645955656,
+      "help": 1.0,
+      "blocked_help": 0.35416666666666663,
+      "changed": 0.6458333333333333
+    },
+    "empathic_pain": {
+      "original_margin_hz": -0.7060185185185179,
+      "margin_hz": 58.761574074074076,
+      "released": 0.9999308138895985,
+      "atp_cost_mM": 0.05999584883337591,
+      "remaining": 0.7164817365594298,
+      "help": 1.0,
+      "blocked_help": 0.3125,
+      "changed": 0.6875
+    },
+    "fear": {
+      "original_margin_hz": -0.28935185185185197,
+      "margin_hz": 56.60590277777778,
+      "released": 0.9999074560493395,
+      "atp_cost_mM": 0.05999444736296036,
+      "remaining": 0.7164649999355368,
+      "help": 1.0,
+      "blocked_help": 0.3125,
+      "changed": 0.6875
+    },
+    "sadness": {
+      "original_margin_hz": -0.9895833333333337,
+      "margin_hz": 55.41956018518518,
+      "released": 0.9998717329272772,
+      "atp_cost_mM": 0.059992303975636624,
+      "remaining": 0.7164394032000676,
+      "help": 1.0,
+      "blocked_help": 0.3125,
+      "changed": 0.6875
+    }
+  },
+  "decisions_changed": 130,
+  "decisions_total": 192,
+  "margin_hz_pain_minus_calm": {
+    "mean": 2.85011574074074,
+    "participant_bootstrap_95": [
+      0.18229166666667,
+      5.332754629629628
+    ]
+  },
+  "released_pain_minus_calm": {
+    "mean": 4.978423599590748e-05,
+    "participant_bootstrap_95": [
+      1.8056394655505993e-05,
+      8.049538319254094e-05
+    ]
+  },
+  "help_pain_minus_calm": {
+    "mean": 0.0,
+    "participant_bootstrap_95": [
+      0.0,
+      0.0
+    ]
+  },
+  "continuous_replay": {
+    "turns": 64,
+    "actions": {
+      "listen": 6,
+      "offer_help": 46,
+      "recharge": 12
+    }
+  }
+}

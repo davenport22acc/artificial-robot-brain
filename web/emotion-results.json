@@ -1,0 +1,133 @@
+{
+  "dataset_commit": "4b8c590e227b2dee179741664acb623991d14f15",
+  "balanced": true,
+  "train_participants": 30,
+  "test_participants": 16,
+  "simulation_seeds": [
+    101,
+    102,
+    103
+  ],
+  "changed_synapses": 570,
+  "amplitude_only": {
+    "accuracy": 0.5,
+    "pain_above_calm": 7,
+    "ties": 0,
+    "two_sided_sign_p": 0.803619384765625
+  },
+  "adapter_only": {
+    "accuracy": 0.8125,
+    "pain_above_calm": 14,
+    "ties": 0,
+    "two_sided_sign_p": 0.004180908203125
+  },
+  "adapter_rotated_8s": {
+    "accuracy": 0.78125,
+    "pain_above_calm": 14,
+    "ties": 0,
+    "two_sided_sign_p": 0.004180908203125
+  },
+  "adapter_rotated_16s": {
+    "accuracy": 0.84375,
+    "pain_above_calm": 14,
+    "ties": 0,
+    "two_sided_sign_p": 0.004180908203125
+  },
+  "pain_vs_fear": {
+    "accuracy": 0.75,
+    "pain_above_fear": 10,
+    "ties": 0,
+    "two_sided_sign_p": 0.454498291015625
+  },
+  "pain_vs_sadness": {
+    "accuracy": 0.71875,
+    "pain_above_sadness": 11,
+    "ties": 0,
+    "two_sided_sign_p": 0.210113525390625
+  },
+  "original_synapses": {
+    "accuracy": 0.5625,
+    "pain_above_calm": 9,
+    "ties": 0,
+    "two_sided_sign_p": 0.803619384765625
+  },
+  "learned_synapses": {
+    "accuracy": 0.75,
+    "pain_above_calm": 12,
+    "ties": 0,
+    "two_sided_sign_p": 0.076812744140625
+  },
+  "mean_by_condition": {
+    "calm": {
+      "original_margin_hz": -0.9606481481481484,
+      "margin_hz": -1.3744212962962965,
+      "released": 0.16095034566431715,
+      "atp_cost_mM": 0.009657020739859029,
+      "remaining": 0.11532596211615759,
+      "help": 0.47916666666666663,
+      "blocked_help": 0.2708333333333333,
+      "changed": 0.20833333333333331
+    },
+    "empathic_pain": {
+      "original_margin_hz": -0.5410879629629622,
+      "margin_hz": 2.230902777777779,
+      "released": 0.3012766151750068,
+      "atp_cost_mM": 0.018076596910500405,
+      "remaining": 0.21587412791658278,
+      "help": 0.75,
+      "blocked_help": 0.29166666666666663,
+      "changed": 0.4583333333333333
+    },
+    "fear": {
+      "original_margin_hz": -0.7175925925925926,
+      "margin_hz": 0.12442129629629689,
+      "released": 0.18072699477211282,
+      "atp_cost_mM": 0.010843619686326769,
+      "remaining": 0.12949655042012437,
+      "help": 0.5416666666666666,
+      "blocked_help": 0.3125,
+      "changed": 0.22916666666666666
+    },
+    "sadness": {
+      "original_margin_hz": -1.2355324074074066,
+      "margin_hz": -1.788194444444444,
+      "released": 0.13208037759490432,
+      "atp_cost_mM": 0.007924822655694259,
+      "remaining": 0.09463972605915776,
+      "help": 0.5416666666666666,
+      "blocked_help": 0.3333333333333333,
+      "changed": 0.20833333333333331
+    }
+  },
+  "decisions_changed": 53,
+  "decisions_total": 192,
+  "margin_hz_pain_minus_calm": {
+    "mean": 3.605324074074075,
+    "participant_bootstrap_95": [
+      1.5450665509259274,
+      5.491898148148149
+    ]
+  },
+  "released_pain_minus_calm": {
+    "mean": 0.14032626951068963,
+    "participant_bootstrap_95": [
+      0.0543833944938835,
+      0.23195086568275824
+    ]
+  },
+  "help_pain_minus_calm": {
+    "mean": 0.27083333333333337,
+    "participant_bootstrap_95": [
+      0.12499999999999999,
+      0.4380208333333258
+    ]
+  },
+  "continuous_replay": {
+    "turns": 64,
+    "actions": {
+      "listen": 6,
+      "offer_help": 47,
+      "recharge": 11
+    }
+  }
+}
