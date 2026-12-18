@@ -10,7 +10,7 @@ The headset records the wearer. It does not supply the feeling. The wearer says 
 | --- | --- |
 | Wearer | Headset, sits still, says the two numbers. |
 | Operator | Stage page. Keys are below. |
-| Voice | Reads the sentence on the page. Mazed is not connected to this brain. |
+| Voice | Reads the sentence on the page. For automatic voice, follow the [Sophie setup](mazed-v4.md) and let the worker submit both ratings. |
 
 ## Start fresh
 
@@ -79,4 +79,4 @@ Stop the server and delete `data/stage.npz`, then start again with the command a
 
 Say this. The wearer reports a feeling as a number. Coupling adds that number to the robot's own error. The neurons vote on an action. A second number teaches the pathway that just fired, if the error fell.
 
-Leave this out. The headset did not detect sadness or happiness. The robot does not feel the wearer's emotion. Mazed is not speaking for this brain. The public EEG used in training set two electrical time constants. It was not this person's recording.
+Leave this out. The headset did not detect sadness or happiness. The robot does not feel the wearer's emotion. Only describe Mazed as live when the voice worker has joined the room and successfully called the shared brain. The public EEG used in training set two electrical time constants. It was not this person's recording.

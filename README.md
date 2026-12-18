@@ -364,6 +364,10 @@ The direct distress input to memory provides another route to action. These few 
 
 ### Mazed Percept-1
 
+For the **shared v4 stage brain**, use [the Sophie worker and setup guide](docs/mazed-v4.md). The optional worker calls the same service as the operator page. It uses two explicit distress ratings and supports skipping the second one.
+
+#### Legacy per-room v1 worker
+
 [Percept-1 for LiveKit](https://percept.mazed.ai/) runs the English voice conversation. Its two function tools call Python in the worker process. The offline voice test exercises the pinned plugin's schema and dispatch code. A live call requires beta access and a reachable LiveKit project.
 
 1. Install the optional voice dependencies with `.\.venv\Scripts\python -m pip install -r requirements-voice.txt`. Rerun the tests to include the plugin test.

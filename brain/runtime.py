@@ -173,7 +173,20 @@ class Runtime:
 
     def activity(self, after_ms):
         with self.lock:
+            # A voice worker may drive the turn while the stage only polls.
+            b = self.brain
+            last = b.pending or (b.history[-1] if b.history else None)
+            turn = None
+            if last:
+                turn = {
+                    "decision_id": last["decision_id"],
+                    "action": last["action"],
+                    "pending": b.pending is not None,
+                    "reward": last.get("reward"),
+                    "weight_change": last.get("weight_change"),
+                }
             return {
+                "turn": turn,
                 "simulated_ms": self.brain.ms,
                 "state": self.brain.state(),
                 "windows": [w for w in self.windows if w["start_ms"] >= after_ms],

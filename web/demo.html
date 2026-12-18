@@ -297,7 +297,7 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
   beatButtons.forEach((b) => b.addEventListener("click", () => showBeat(Number(b.dataset.beat), true)));
 
   let windows = [], latestEnd = 0, viewEnd = 0, seenMs = 0, paused = false, online = false, openId = null;
-  let awaiting = null, awaitingOutcome = null;
+  let shownTurn = null;
   const queue = [];
   function addWindow(win, kind) {
     windows.push({ kind, start: win.start_ms, dur: win.duration_ms, buckets: bucketize(win) });
@@ -342,30 +342,30 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
   function takeWindow(w) {
     seenMs = Math.max(seenMs, w.start_ms + w.duration_ms);
     addWindow(w, w.kind);
-    if (w.kind === "decision" && awaiting) {
-      const d = awaiting; awaiting = null;
-      const a = $("action");
-      a.textContent = NAME[d.action];
-      a.className = "action";
-      a.style.color = COLOR[d.action];
+  }
+  function showTurn(turn) {
+    if (!turn) return;
+    const key = turn.decision_id + "/" + turn.pending;
+    if (key === shownTurn) return;
+    shownTurn = key;
+    const a = $("action");
+    a.textContent = NAME[turn.action];
+    a.className = "action";
+    a.style.color = COLOR[turn.action];
+    showBeat(turn.pending ? 2 : 3, true);
+    if (turn.pending) {
       $("result").textContent = "Waiting for how they feel now.";
-      speak(MEANING[d.action], "The response");
-      beat = 2;
-      beatButtons.forEach((b, i) => b.setAttribute("aria-current", i === 2 ? "step" : "false"));
+      speak(MEANING[turn.action], "The response");
+      return;
     }
-    if (w.kind === "outcome" && awaitingOutcome) {
-      const event = awaitingOutcome; awaitingOutcome = null;
-      const reward = event.reward, change = event.weight_change;
-      const fell = reward >= 0;
-      const line = change === 0
-        ? "The error changed, and this time the learning gate stayed closed."
-        : (fell
-          ? "The feeling eased, so the robot’s error fell by "
-          : "The feeling rose, so the robot’s error rose by ")
-          + Math.abs(reward).toFixed(3) + ". The pathway that just fired changed by " + (change >= 0 ? "+" : "−") + Math.abs(change).toFixed(2) + ".";
-      $("result").textContent = line;
-      speak(line, "The change");
-    }
+    const change = turn.weight_change;
+    const line = turn.reward === null
+      ? "No second report. Nothing was learned."
+      : "Total error " + (turn.reward === 0 ? "stayed the same" :
+          (turn.reward > 0 ? "fell by " : "rose by ") + Math.abs(turn.reward).toFixed(3))
+        + ". Synaptic weight change " + (change > 0 ? "+" : "") + change.toFixed(2) + ".";
+    $("result").textContent = line;
+    speak(line, "The change");
   }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   async function pump() {
@@ -375,7 +375,7 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
         if (queue.length) { await queue.shift()(); continue; }
         if (document.hidden || paused) { await sleep(150); continue; }
         const r = await api("/activity?after_ms=" + seenMs);
-        applyLive(r.state);
+        applyLive(r.state); showTurn(r.turn);
         if (r.windows.length) r.windows.forEach(takeWindow); else await sleep(70);
       } catch (err) {
         if (err.status === 409) { showBanner(String(err.detail || "Finish the open decision first.")); await sleep(600); showBanner(""); continue; }
@@ -399,7 +399,7 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
     connecting = true;
     try {
       const [layout, activity] = await Promise.all([api("/layout"), api("/activity?after_ms=0")]);
-      applyLayout(layout); layoutLabels(); applyLive(activity.state);
+      applyLayout(layout); layoutLabels(); applyLive(activity.state); showTurn(activity.turn);
       seenMs = latestEnd = viewEnd = activity.simulated_ms;
       windows = []; online = true; showBanner(""); setLive(true, "Live");
     } catch (err) { handleError(err); } finally { connecting = false; }
@@ -412,19 +412,13 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
     if (!online || $("send").disabled) return;
     const d = Number(slider.value);
     showBeat(1, true);
-    enqueue(async () => { awaiting = { ...(await api("/observe", { distress: d / 10 })), distress: d }; });
+    enqueue(() => api("/observe", { distress: d / 10 }));
   }
   function record(after) {
     if (!openId || !online || $("record").disabled) return;
     const id = openId, shown = after === null ? null : Number(slider.value);
     showBeat(3, true);
-    enqueue(async () => {
-      const event = await api("/outcome", { decision_id: id, after: shown === null ? null : shown / 10 });
-      if (shown === null) {
-        $("result").textContent = "No second report. Nothing was learned.";
-        speak("No second report arrived, so the connections stay as they were.", "The change");
-      } else awaitingOutcome = event;
-    });
+    enqueue(() => api("/outcome", { decision_id: id, after: shown === null ? null : shown / 10 }));
   }
   function toggleCoupling() {
     if (!online || $("coupling").disabled) return;

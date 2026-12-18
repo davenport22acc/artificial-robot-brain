@@ -2,3 +2,4 @@
 livekit-agents~=1.8
 python-dotenv>=1,<2
 livekit-plugins-mazed @ https://percept.mazed.ai/downloads/livekit_plugins_mazed-0.1.0-py3-none-any.whl#sha256=ac95d254666d15746f14b823b93ef42444cb1b7adbb304ae748e2856721d638a
+httpx>=0.28,<1
