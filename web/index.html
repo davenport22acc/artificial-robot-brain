@@ -505,6 +505,13 @@ footer input[type="range"] { flex: 0 1 280px; accent-color: var(--content); min-
     setFatigue(s.fatigue);
     showCoupling(s.coupling);
     openId = s.decision_id;
+    if (s.decision_id && s.decision_id !== shownDecision && s.action) {
+      shownDecision = s.decision_id;
+      const a = $("action");
+      a.textContent = NAME[s.action];
+      a.className = "action";
+      a.style.color = COLOR[s.action];
+    }
     const pending = Boolean(s.decision_id);
     $("send").disabled = pending;
     $("record").disabled = !pending;
@@ -517,6 +524,8 @@ footer input[type="range"] { flex: 0 1 280px; accent-color: var(--content); min-
   let openId = null;
   let awaiting = null;
   let awaitingOutcome = null;
+  let shownDecision = null;
+  let seenReport = null;
 
   function showLearning(event) {
     const skipped = event.after === null || event.after === undefined;
@@ -540,23 +549,23 @@ footer input[type="range"] { flex: 0 1 280px; accent-color: var(--content); min-
 
   function takeWindow(w) {
     seenMs = Math.max(seenMs, w.start_ms + w.duration_ms);
-    if (w.kind === "decision" && awaiting) {
+    if (w.kind === "decision") {
       const d = awaiting;
       awaiting = null;
       addWindow(w, "decision", {
         rates: w.rates_hz,
-        decision: { ...d, guidance: GUIDANCE[d.action] },
-        distress: d.distress,
-        label: "Distress " + d.distress + "/10",
-        result: NAME[d.action],
+        decision: d ? { ...d, guidance: GUIDANCE[d.action] } : null,
+        distress: d ? d.distress : null,
+        label: d ? "Distress " + d.distress + "/10" : "Feeling",
+        result: d ? NAME[d.action] : "",
       });
       return;
     }
-    if (w.kind === "outcome" && awaitingOutcome) {
+    if (w.kind === "outcome") {
       const event = awaitingOutcome;
       awaitingOutcome = null;
       addWindow(w, "outcome", { rates: w.rates_hz, label: "Outcome" });
-      showLearning(event);
+      if (event) showLearning(event);
       return;
     }
     addWindow(w, "idle", { rates: w.rates_hz });
@@ -610,6 +619,13 @@ footer input[type="range"] { flex: 0 1 280px; accent-color: var(--content); min-
         if (document.hidden || paused) { await sleep(150); continue; }
         const r = await api("/activity?after_ms=" + seenMs);
         applyLive(r.state);
+        if (r.report && r.report.kind === "outcome") {
+          const key = r.report.kind + ":" + r.report.id;
+          if (seenReport && key !== seenReport) showLearning(r.report);
+          seenReport = key;
+        } else if (r.report) {
+          seenReport = r.report.kind + ":" + r.report.id;
+        }
         if (r.windows.length) r.windows.forEach(takeWindow);
         else await sleep(70);
       } catch (err) {
@@ -646,6 +662,7 @@ footer input[type="range"] { flex: 0 1 280px; accent-color: var(--content); min-
       applyLayout(layout);
       layoutLabels();
       applyLive(activity.state);
+      if (activity.report) seenReport = activity.report.kind + ":" + activity.report.id;
       seenMs = latestEnd = viewEnd = activity.simulated_ms;
       windows = [];
       online = true;

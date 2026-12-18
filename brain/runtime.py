@@ -122,6 +122,7 @@ class Runtime:
         else:
             self.brain = load(path) if self.path.exists() else AdaptiveBrain()
         self.windows = deque(maxlen=80)
+        self.report = None
         if calibration:
             if self.path.exists():
                 raise ValueError(
@@ -174,11 +175,26 @@ class Runtime:
                     self.brain.pending["public_eeg"] = report
                     result["public_eeg"] = report
                 self._keep("decision")
+                self.report = {
+                    "kind": "decision",
+                    "id": result["decision_id"],
+                    "action": result["action"],
+                    "distress": args["distress"],
+                }
             elif operation == "outcome":
                 before = self.brain.ms
                 result = self.brain.outcome(**args)
                 if self.brain.ms != before:
                     self._keep("outcome")
+                self.report = {
+                    "kind": "outcome",
+                    "id": result["decision_id"],
+                    "after": result["after"],
+                    "reward": result["reward"],
+                    "weight_change": result["weight_change"],
+                    "coupling_after": result["coupling_after"],
+                    "plastic": self.brain.plastic,
+                }
             elif operation == "coupling":
                 self.brain.set_coupling(**args)
                 result = self.brain.state()
@@ -207,6 +223,8 @@ class Runtime:
                 "turn": turn,
                 "simulated_ms": self.brain.ms,
                 "state": self.brain.state(),
+                "plastic": self.brain.plastic,
+                "report": self.report,
                 "windows": [w for w in self.windows if w["start_ms"] >= after_ms],
             }
 

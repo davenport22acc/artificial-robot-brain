@@ -109,7 +109,7 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
 <header>
   <div class="brand">
     <h1>Artificial robot brain</h1>
-    <p>A reported feeling enters 300 artificial neurons.</p>
+    <p id="trained">This brain was trained before the demo.</p>
   </div>
   <span class="live" id="live"><i></i><span>Connecting</span></span>
   <button class="switch" id="coupling" role="switch" aria-checked="true" aria-label="Empathy coupling">
@@ -118,13 +118,13 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
   </button>
 </header>
 <nav class="beats" aria-label="What is happening">
-  <button type="button" data-beat="0">1 The headset</button>
-  <button type="button" data-beat="1">2 The feeling</button>
-  <button type="button" data-beat="2">3 The response</button>
-  <button type="button" data-beat="3">4 The change</button>
+  <button type="button" data-beat="0">1 Before</button>
+  <button type="button" data-beat="1">2 The headset</button>
+  <button type="button" data-beat="2">3 The feeling</button>
+  <button type="button" data-beat="3">4 The answer</button>
 </nav>
 <section class="cue" aria-live="polite">
-  <span id="cueLabel">The headset</span>
+  <span id="cueLabel">Before</span>
   <h2 id="say"></h2>
 </section>
 <main>
@@ -178,24 +178,24 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const LABELS = ["The headset", "The feeling", "The response", "The change"];
+  const LABELS = ["Before", "The headset", "The feeling", "The answer"];
   const LINES = [
-    "These rows show 300 simulated neurons. In public replay mode, recorded EEG provides input before each decision.",
-    "The brain uses a separate distress rating from 0 to 10. EEG does not provide that rating.",
-    "The neurons are choosing a response.",
-    "The brain compares the first and second ratings.",
+    "These rows show 300 artificial neurons. The label shows whether their weights are frozen.",
+    "In public replay mode, recorded EEG provides input before each decision.",
+    "The person rates their distress from 0 to 10. The EEG does not supply that number.",
+    "The neurons vote to listen, offer help or rest.",
   ];
   const MEANING = {
-    listen: "The neurons voted to listen. Listening costs the robot nothing.",
-    offer_help: "The neurons voted to offer help. Helping spends a little of the robot’s battery.",
-    recharge: "The neurons voted to pause and recover battery. The person’s feeling and the robot’s own needs were close.",
+    listen: "The trained brain chose to listen.",
+    offer_help: "The trained brain chose to offer help.",
+    recharge: "The trained brain chose to rest and recover.",
   };
-  const NAME = { listen: "Listen", offer_help: "Offer help", recharge: "Recharge" };
+  const NAME = { listen: "Listen", offer_help: "Offer help", recharge: "Rest" };
   const COLOR = { listen: "#f1f3f5", offer_help: "#4fd1c5", recharge: "#f2cc6b" };
   const GROUPS = [
-    ["body", "Body", "#e2a35c"], ["social", "Social", "#7aa7ff"], ["affect", "Affect", "#c39bf0"],
-    ["regulation", "Regulation", "#6fcfa6"], ["memory", "Memory", "#a8b5c2"], ["modulation", "Modulation", "#ee8a9a"],
-    ["listen", "Listen", "#f1f3f5"], ["offer_help", "Offer help", "#4fd1c5"], ["recharge", "Recharge", "#f2cc6b"],
+    ["body", "Robot", "#e2a35c"], ["social", "Heard", "#7aa7ff"], ["affect", "Shared", "#c39bf0"],
+    ["regulation", "Settle", "#6fcfa6"], ["memory", "Memory", "#a8b5c2"], ["modulation", "Learning", "#ee8a9a"],
+    ["listen", "Listen", "#f1f3f5"], ["offer_help", "Help", "#4fd1c5"], ["recharge", "Rest", "#f2cc6b"],
   ].map(([key, label, color]) => ({ key, label, color }));
   const N = 300, SPAN = 3000, GAP = 4, TOP = 8, BOTTOM = 8;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -325,7 +325,8 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
       ? "This page needs <code>?token=</code> or a server started with DEMO_NO_AUTH=1."
       : "The brain service is not running. Start it with the command in the runbook, then reload.");
   }
-  function applyLive(s) {
+  let plastic = true;
+  function applyLive(s, frozen) {
     const e = s.energy;
     $("energyFill").style.transform = "scaleX(" + e.toFixed(3) + ")";
     $("energy").textContent = Math.round(e * 100) + "%";
@@ -333,6 +334,10 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
     $("coupling").setAttribute("aria-checked", String(on));
     $("lambda").textContent = on ? Number(s.coupling).toFixed(2) : "off";
     openId = s.decision_id;
+    plastic = frozen !== false;
+    $("trained").textContent = plastic
+      ? "A spoken number enters 300 artificial neurons."
+      : "Trained before this demo.";
     const pending = Boolean(s.decision_id);
     $("send").disabled = pending;
     $("record").disabled = !pending;
@@ -359,15 +364,16 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
     a.textContent = NAME[turn.action];
     a.className = "action";
     a.style.color = COLOR[turn.action];
-    showBeat(turn.pending ? 2 : 3, true);
+    showBeat(3, true);
     if (turn.pending) {
       $("result").textContent = "Waiting for how they feel now.";
       speak(MEANING[turn.action], "The response");
       return;
     }
     const change = turn.weight_change;
-    const line = turn.reward === null
+    const line = turn.reward == null
       ? "No second report. Nothing was learned."
+      : !plastic ? "Follow-up recorded. The learned weights stay fixed."
       : "Total error " + (turn.reward === 0 ? "stayed the same" :
           (turn.reward > 0 ? "fell by " : "rose by ") + Math.abs(turn.reward).toFixed(3))
         + ". Synaptic weight change " + (change > 0 ? "+" : "") + change.toFixed(2) + ".";
@@ -382,7 +388,7 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
         if (queue.length) { await queue.shift()(); continue; }
         if (document.hidden || paused) { await sleep(150); continue; }
         const r = await api("/activity?after_ms=" + seenMs);
-        applyLive(r.state); showTurn(r.turn);
+        applyLive(r.state, r.plastic); showTurn(r.turn);
         if (r.windows.length) r.windows.forEach(takeWindow); else await sleep(70);
       } catch (err) {
         if (err.status === 409) { showBanner(String(err.detail || "Finish the open decision first.")); await sleep(600); showBanner(""); continue; }
@@ -406,7 +412,7 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
     connecting = true;
     try {
       const [layout, activity] = await Promise.all([api("/layout"), api("/activity?after_ms=0")]);
-      applyLayout(layout); layoutLabels(); applyLive(activity.state); showTurn(activity.turn);
+      applyLayout(layout); layoutLabels(); applyLive(activity.state, activity.plastic); showTurn(activity.turn);
       seenMs = latestEnd = viewEnd = activity.simulated_ms;
       windows = []; online = true; showBanner(""); setLive(true, "Live");
     } catch (err) { handleError(err); } finally { connecting = false; }
@@ -418,8 +424,8 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
   function send() {
     if (!online || $("send").disabled) return;
     const d = Number(slider.value);
-    showBeat(1, true);
-    enqueue(() => api("/observe", { distress: d / 10 }));
+    showBeat(2, true);
+    enqueue(async () => { await api("/observe", { distress: d / 10 }); });
   }
   function record(after) {
     if (!openId || !online || $("record").disabled) return;
@@ -453,7 +459,7 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
       verdict.querySelector("span").textContent = "Affect " + run.rates_hz.affect.toFixed(1) + " Hz";
     });
     const previous = { say: $("say").textContent, label: $("cueLabel").textContent, held };
-    speak("Same feeling, twice. On the left it stays outside the robot. On the right, coupling adds it to the robot’s own error.", "Coupling");
+    speak("Same number, twice. On the left it stays with what the brain heard. On the right, that number also counts for the robot.", "Coupling");
     cmp.dataset.say = previous.say;
     cmp.dataset.label = previous.label;
     cmp.dataset.held = previous.held ? "1" : "0";

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo suggestion · Artificial robot brain</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: #101418; color: #e7ebee;
+    font: 17px/1.5 -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  }
+  main { max-width: 980px; margin: 0 auto; padding: 48px 28px 64px; display: grid; gap: 28px; }
+  p { margin: 0; }
+  .kicker { font-size: 13px; font-weight: 500; color: #c9d2d8; margin-bottom: 8px; }
+  h1 { margin: 0; font-size: 40px; font-weight: 500; letter-spacing: -0.03em; line-height: 1.15; }
+  .lead { max-width: 38em; color: #d5dee4; font-size: 18px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  article {
+    border: 1px solid rgba(231,235,238,.16); border-radius: 12px; padding: 16px 18px;
+    display: grid; gap: 12px; align-content: start;
+  }
+  article.open { border-color: #7ddecb; }
+  h2 { margin: 0; font-size: 16px; font-weight: 500; }
+  dl { margin: 0; display: grid; gap: 8px; }
+  div.row { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; }
+  dt { color: #c9d2d8; font-size: 14px; }
+  dd { margin: 0; font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .scope { color: #c9d2d8; font-size: 13px; }
+  .limit { font-size: 20px; font-weight: 500; }
+  @media (max-width: 640px) {
+    main { padding: 28px 16px 40px; }
+    h1 { font-size: 28px; }
+    .cols { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">What we are showing</p>
+    <h1>Intelligence and physical work are becoming cheap. Feeling is not.</h1>
+    <p class="lead">A language model already does one kind of empathy. It understands you and answers kindly. The other kind is still open. Your distress becomes a need inside the robot. That is the work.</p>
+  </header>
+  <div class="cols">
+    <article>
+      <h2>Link off</h2>
+      <p>The robot hears the score. The distress stays outside.</p>
+    </article>
+    <article class="open">
+      <h2>Link on</h2>
+      <p>Same score. The distress is a need inside the robot.</p>
+      <dl>
+        <div class="row"><dt>Shared neurons</dt><dd>+54.82 Hz</dd></div>
+        <div class="row"><dt>Energy at the end</dt><dd>−0.1863 mM</dd></div>
+        <div class="row"><dt>Half a second later</dt><dd>−0.0184 mM</dd></div>
+      </dl>
+      <p class="scope">Link on minus link off, 60 affect cells, during the cue.</p>
+    </article>
+  </div>
+  <p class="limit">Blocking the link changed 0 of 20 high-distress choices.</p>
+</main>
+</body>
+</html>

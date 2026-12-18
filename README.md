@@ -349,10 +349,10 @@ Authenticate requests with `Authorization: Bearer <BRAIN_TOKEN>`. The [HTTP cont
 | `POST /outcome` | Send `{"decision_id":"<id>","after":0.3}` following a second measurement. Returns both errors, reward, modulation and synaptic change. Send `null` for the value of `after` if no measurement is available. |
 | `GET /state` | Read rates, energy, fatigue, coupling, pending ID and model version. V3 and v4 report reserve and depleted cell count under `metabolism`. V4 adds mean ATP concentration, production and pump consumption. |
 | `POST /coupling` | Send `{"value":0}` to disable coupling or a value up to 1 to restore it between decisions. |
-| `GET /activity?after_ms=` | Spike windows since that simulated time, for the live screen. |
+| `GET /activity?after_ms=` | Spike windows since that simulated time, plus the latest decision or second feeling, for the live screen. |
 | `POST /compare` | Run the same distress with coupling at 0 and at 1. Does not change the robot. |
 
-The stage page is [demo.html](web/demo.html), and the steps are in the [demo runbook](docs/demo-runbook.md). The lab screen at `/` shows the loaded model version and, on v4, mean cellular ATP. Bind the token-free demo to loopback only. For a local demo without a token:
+The stage page is [demo.html](web/demo.html), and the steps are in the [demo runbook](docs/demo-runbook.md). Train the stage brain first with `python -m experiments.prepare_stage`. The lab screen at `/` shows the loaded model version and, on v4, mean cellular ATP. `GET /activity` also returns the latest decision or second feeling, so the stage page can follow a number that arrived from the voice worker. Bind the token-free demo to loopback only. For a local demo without a token:
 
 ```powershell
 $env:DEMO_NO_AUTH = "1"
@@ -419,18 +419,16 @@ The direct distress input to memory provides another route to action. These few 
 
 ### Mazed Percept-1
 
-For the **shared v4 stage brain**, use [the Sophie worker and setup guide](docs/mazed-v4.md). The optional worker calls the same service as the operator page. It uses two explicit distress ratings and supports skipping the second one.
+For the **shared v4 stage brain**, see the [Sophie worker and setup guide](docs/mazed-v4.md). The optional worker calls the same service as the operator page. It uses two explicit distress ratings and supports skipping the second one.
 
-#### Legacy per-room v1 worker
-
-[Percept-1 for LiveKit](https://percept.mazed.ai/) runs the English voice conversation. Its two function tools call Python in the worker process. The offline voice test exercises the pinned plugin's schema and dispatch code. A live call requires beta access and a reachable LiveKit project.
+[Percept-1 for LiveKit](https://percept.mazed.ai/) runs the English voice conversation. The worker's tools post to the shared brain service at `BRAIN_URL`, which defaults to `http://127.0.0.1:8765`. The stage page shows the same decision. The offline voice test exercises the pinned plugin's schema and dispatch code. A live call requires beta access and a reachable LiveKit project. The older v1 controller remains in [brain/controller.py](brain/controller.py).
 
 1. Install the optional voice dependencies with `.\.venv\Scripts\python -m pip install -r requirements-voice.txt`. Rerun the tests to include the plugin test.
 2. Set `MAZED_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` locally in the environment or an ignored `.env.local` file. Keep credentials and participant data out of Git.
 3. Run `.\.venv\Scripts\python -m mazed.agent dev`. Dispatch the named agent `robot-brain` to a new single-speaker room in LiveKit. Use a room with microphone only and obtain consent before sharing audio with these services.
-4. Try an explicit rating such as “nine out of ten”. Percept calls `observe(9)`, which normalizes the rating to 0.9 and returns an action, guidance and a decision ID. Say whether the reply helped. The agent calls `feedback` with that ID and a reward of −1, 0 or +1. Voice tool use follows model instructions and needs verification in a live room.
+4. Try an explicit rating such as “nine out of ten”. Percept calls `observe(9)`, which posts distress 0.9 to the shared brain and returns an action, guidance and a decision ID. Ask how they feel now, from zero to ten. The agent calls `again` with that ID and the second number. `skip` closes the decision when there is no second number. Voice tool use follows model instructions and needs verification in a live room.
 
-Each job has its own brain. Feedback saves learned weights in `data/jobs/<job-id>.npy`. New jobs start fresh to avoid transferring learning between participants. To resume a known checkpoint locally, pass its path to `brain.controller.Controller`. Only the latest decision accepts feedback, once. A new observation replaces any unrated decision.
+The voice worker uses the brain already running for the stage page. Start that service first. Set `DEMO_NO_AUTH=1` for the loopback demo, or `BRAIN_TOKEN` when the service requires it.
 
 ### Optional local HTTP API
 
