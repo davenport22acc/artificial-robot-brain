@@ -61,13 +61,14 @@ header { padding-top: max(12px, env(safe-area-inset-top)); }
 .beats { gap: 8px; border-bottom: 1px solid var(--line); }
 .beats button { border-color: transparent; color: var(--muted); }
 .beats button[aria-current="step"] { color: var(--content); background: rgba(231,235,238,.06); }
-.cue { padding: 16px 24px 12px; min-height: 148px; }
+.cue { padding: 14px 24px 12px; display: grid; gap: 12px; }
 .cue span { display: block; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
-.cue h2 { font-size: 44px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; max-width: 980px; }
+.cue h2 { font-size: 40px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; max-width: 980px; }
+.you { max-width: 820px; font-size: 17px; }
 .checks { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 10px; color: var(--muted); font-size: 14px; }
 .checks label { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; }
 main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; min-height: 0; }
-.stage { position: relative; display: grid; grid-template-columns: 108px minmax(0, 1fr); min-height: 0; padding: 0 16px 0 20px; }
+.stage { position: relative; display: grid; grid-template-columns: 108px minmax(0, 1fr); min-height: 320px; padding: 0 16px 0 20px; }
 .labels { position: relative; }
 .labels div { position: absolute; left: 0; right: 8px; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
 .labels i { width: 3px; align-self: stretch; border-radius: 2px; }
@@ -126,8 +127,14 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
   <button type="button" data-beat="3">4 Again</button>
 </nav>
 <section class="cue" aria-live="polite">
-  <span>Say this</span>
-  <h2 id="say"></h2>
+  <div>
+    <span>Say this</span>
+    <h2 id="say"></h2>
+  </div>
+  <div>
+    <span>You</span>
+    <p class="you" id="you"></p>
+  </div>
   <div class="checks" id="checks">
     <label><input type="checkbox" id="c1"> Ear clips on the earlobes</label>
     <label><input type="checkbox" id="c2"> Channels say Not Railed</label>
@@ -190,6 +197,12 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
     "Say a number from zero to ten.",
     "Read the reply once the action appears.",
     "What number is it now?",
+  ];
+  const YOU = [
+    "Wearer sits still. Tick the three checks. Point at the OpenBCI window, then at these rows. They are different signals.",
+    "Wearer says a number from 0 to 10. Press that key, then Enter. Watch the social rows thicken, then read the action that wins.",
+    "Voice reads the sentence once and stops. Do not add that the robot feels it, or that the headset was read. If recharge wins while the battery is still high, the vote was close. Read the sentence anyway.",
+    "Wearer says the number now. Set it and press R. Press S if they skip. A lower number makes the error fall and strengthens the pathway that just fired.",
   ];
   const GUIDANCE = {
     listen: "Reflect what you heard in one sentence, then leave room.",
@@ -286,15 +299,23 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
     });
   }
 
-  let beat = 0, replyLine = LINES[2];
+  let beat = 0, replyLine = LINES[2], held = false;
   const beatButtons = [...document.querySelectorAll(".beats button")];
-  function showBeat(n) {
+  function showBeat(n, force) {
     beat = n;
     beatButtons.forEach((b, i) => b.setAttribute("aria-current", i === n ? "step" : "false"));
-    $("say").textContent = n === 2 ? replyLine : LINES[n];
     $("checks").hidden = n !== 0;
+    if (held && !force) return;
+    held = false;
+    $("say").textContent = n === 2 ? replyLine : LINES[n];
+    $("you").textContent = YOU[n];
   }
-  beatButtons.forEach((b) => b.addEventListener("click", () => showBeat(Number(b.dataset.beat))));
+  function speak(say, you) {
+    held = true;
+    $("say").textContent = say;
+    $("you").textContent = you;
+  }
+  beatButtons.forEach((b) => b.addEventListener("click", () => showBeat(Number(b.dataset.beat), true)));
 
   let windows = [], latestEnd = 0, viewEnd = 0, seenMs = 0, paused = false, online = false, openId = null;
   let awaiting = null, awaitingOutcome = null;
@@ -356,10 +377,11 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
       const event = awaitingOutcome; awaitingOutcome = null;
       const reward = event.reward, change = event.weight_change;
       const fell = reward >= 0;
-      $("result").textContent = change === 0
+      const line = change === 0
         ? "The error changed, and the learning gate stayed closed."
         : (fell ? "The error fell by " : "The error rose by ") + Math.abs(reward).toFixed(3) + ". Wiring " + (change >= 0 ? "+" : "−") + Math.abs(change).toFixed(2) + ".";
-      $("say").textContent = $("result").textContent;
+      $("result").textContent = line;
+      speak(line, "Point at this result. A positive wiring change means that pathway got stronger. It is not an emotion. Press C to compare coupling off and on.");
     }
   }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -406,18 +428,18 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
   function send() {
     if (!online || $("send").disabled) return;
     const d = Number(slider.value);
-    showBeat(1);
+    showBeat(1, true);
     enqueue(async () => { awaiting = { ...(await api("/observe", { distress: d / 10 })), distress: d }; });
   }
   function record(after) {
     if (!openId || !online || $("record").disabled) return;
     const id = openId, shown = after === null ? null : Number(slider.value);
-    showBeat(3);
+    showBeat(3, true);
     enqueue(async () => {
       const event = await api("/outcome", { decision_id: id, after: shown === null ? null : shown / 10 });
       if (shown === null) {
         $("result").textContent = "Skipped. The wiring stayed as it was.";
-        $("say").textContent = $("result").textContent;
+        speak("Skipped. The wiring stayed as it was.", "Nothing was learned. Press C to compare coupling, or send another number.");
       } else awaitingOutcome = event;
     });
   }
@@ -446,14 +468,20 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
       verdict.querySelector("b").style.color = COLOR[run.action];
       verdict.querySelector("span").textContent = "Affect " + run.rates_hz.affect.toFixed(1) + " Hz";
     });
-    $("say").textContent = "Same number. Coupling off leaves their distress out of the robot’s error. Coupling on includes it.";
+    const previous = { say: $("say").textContent, you: $("you").textContent, held };
+    speak("Same number. Coupling off leaves their distress out of the robot’s error. Coupling on includes it.", "Look at the affect rate. Coupling on should be higher. The chosen action can still match. Esc closes this.");
+    cmp.dataset.say = previous.say;
+    cmp.dataset.you = previous.you;
+    cmp.dataset.held = previous.held ? "1" : "0";
     $("cmpClose").focus();
   }
   function closeCompare() {
     if (cmp.hidden) return;
     cmp.hidden = true; paused = false;
     if (online) setLive(true, "Live");
-    showBeat(beat);
+    held = cmp.dataset.held === "1";
+    $("say").textContent = cmp.dataset.say;
+    $("you").textContent = cmp.dataset.you;
   }
   function compare() {
     if (!online || $("compareBtn").disabled) return;

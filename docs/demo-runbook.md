@@ -50,37 +50,9 @@ On the dongle machine, in OpenBCI GUI:
 
 ## The run
 
-Keys: `0`–`9` set the number, `Enter` sends it, `R` records the new number, `S` skips learning, `C` compares coupling, `L` toggles coupling, `Esc` closes the comparison.
+Follow the **You** line on http://127.0.0.1:8765/demo.html. It changes with each beat. **Say this** is the line the voice reads to the room.
 
-### 1. Headset
-
-Voice reads the sentence on the page. Wearer sits still. Operator points at the OpenBCI window, then at the spike rows, and says they are different signals.
-
-### 2. Number
-
-Voice asks for a number from zero to ten. Wearer says eight. Operator presses `8`, then `Enter`.
-
-Watch the social rows thicken for a short band. Then an action name appears: listen, offer help, or recharge. The three votes are often close. The winner includes a little randomness.
-
-### 3. Reply
-
-Voice reads the sentence under the action, and stops. Do not add a claim that the robot feels sad or has read the headset.
-
-Offer help costs about four points of battery and raises fatigue. Listen is free. Recharge restores battery. If recharge wins while the battery is still high, the vote was close and the randomness broke the tie. Read the sentence anyway.
-
-### 4. Again
-
-Voice asks what number it is now. Wearer answers. Operator sets that number and presses `R`.
-
-A lower number makes the robot's error fall. The page shows the reward and the wiring change. One positive reward means that pathway got stronger. It does not mean the robot learned an emotion.
-
-If the wearer does not want to give a second number, press `S`. Nothing is learned.
-
-### 5. Same moment
-
-Press `C`. The page runs the same number twice, same neurons, same noise. Coupling off leaves the distress out of the robot's error. Coupling on includes it. `Esc` returns to the live rows.
-
-This view is blocked while a decision is still waiting for a second number.
+Keys: `0`–`9` set the number, `Enter` sends it, `R` records the new number, `S` skips learning, `C` compares coupling, `L` toggles coupling, `Esc` closes the comparison. Compare is refused while a second number is still outstanding.
 
 ## Between audiences
 
