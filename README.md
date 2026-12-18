@@ -57,6 +57,17 @@ The OpenBCI Cyton and Ultracortex Mark IV, alongside published neuroscience data
 
 We will tune circuit parameters on one set of recordings and test the resulting dynamics on another. A population-level readout from the artificial brain will provide a signal for comparison with the human EEG. [EEG forward modeling](https://pmc.ncbi.nlm.nih.gov/articles/PMC6305460/) · [EEG study of observed pain](https://link.springer.com/article/10.3758/s13415-025-01382-1)
 
+### Meta Universal Brain Model
+
+We will evaluate Meta's Universal Brain Model (UBM) as a pretrained EEG encoder. It was designed to extract representations from EEG, MEG, iEEG, fMRI, and fNIRS. The released Tiny model is a starting point for local inference. [Universal Brain Model code and tutorials](https://github.com/facebookresearch/universal-brain) · [Tiny model weights](https://huggingface.co/facebook/universal-brain-tiny)
+
+- Record timestamped, labeled sessions with the eight-channel Cyton, retaining the actual electrode positions.
+- Prepare EEG using the model's documented preprocessing and extract embeddings. Compare a lightweight readout trained on those embeddings with conventional EEG features such as band power and event-related responses.
+- Use measurable population dynamics and validated features to evaluate candidate artificial neural circuits on held-out recordings.
+- Evaluate whether learned EEG representations improve generalization across sessions. Distress and empathy labels will come from the experimental protocol and participant feedback.
+
+The UBM code is MIT-licensed. Its published weights carry a CC BY-NC 4.0 noncommercial license. We will use the weights for research within those terms. [Model card and license](https://huggingface.co/facebook/universal-brain-base)
+
 ## 4. Proposed code structure
 
 ```text
