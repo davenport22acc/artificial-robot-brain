@@ -2,7 +2,9 @@
 
 A research project testing whether a robot can learn to respond to someone else's distress. The spiking circuit chooses an action. A separate application can use Mazed to express it.
 
-The **v4 adaptive circuit** simulates 300 cells with branching dendrites, voltage-gated ion channels, delayed axons and local ATP production and use. The base calibration uses public EEG to set two synaptic decay parameters. The optional [eight-channel EEG adapter](docs/public-adapter.md) also trains connections between simulated neurons. The [public emotion experiment](#can-recorded-empathic-pain-change-the-robots-behavior) drives a simulated response from EEG alone. The interactive voice service continues to use explicit ratings.
+**[Run the EEG-to-voice demo](docs/eeg-stage.md)** to turn a recorded Cyton scene into a spoken reply from Sophie through Mazed Percept-1. The demo shows the waveforms, simulated spikes and votes that selected the behavior. It runs locally and uses no ratings. Live Cyton is a separate experimental input.
+
+The **v4 adaptive circuit** simulates 300 cells with branching dendrites, voltage-gated ion channels, delayed axons and local ATP production and use. The base calibration uses public EEG to set two synaptic decay parameters. The optional [eight-channel EEG adapter](docs/public-adapter.md) also trains connections between simulated neurons. The [public emotion experiment](#can-recorded-empathic-pain-change-the-robots-behavior) drives a simulated response from EEG alone. The separate interactive voice service continues to use explicit ratings.
 
 **Can it feel?** We can measure a change in the robot's internal state, how long it lasts and whether interfering with it changes a choice. Even a positive result on all three tests would leave subjective experience unresolved. In v4, interrupting the social pathway changed **0 of 20** trained high-distress choices. See [the intervention results](#does-the-internal-state-guide-behavior).
 

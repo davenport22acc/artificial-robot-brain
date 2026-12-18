@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Artificial Robot Brain</title>
+<link rel="stylesheet" href="/brain3d/stage.css">
+<body>
+<svg class="filters" aria-hidden="true" focusable="false">
+    <defs>
+        <filter id="frost" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="3.5" result="soft"/>
+            <feTurbulence type="fractalNoise" baseFrequency=".17 .32" numOctaves="3" seed="41" result="ripples"/>
+            <feDisplacementMap in="soft" in2="ripples" scale="63" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+    </defs>
+</svg>
+<div class="portrait" aria-hidden="true"></div>
+<main>
+<header>
+    <div class="brand">OpenBCI × Mazed</div>
+    <div class="health"><i class="dot" id="lamp"></i><span id="health">Starting the brain…</span></div>
+</header>
+<div class="hero">
+    <h1>Artificial <em>Robot</em> Brain</h1>
+    <p class="subtitle">Human EEG, artificial neurons and the voice of Sophie</p>
+</div>
+<section id="brainViz" aria-label="From EEG to speech">
+    <div class="timeline" aria-label="EEG to voice processing timeline">
+        <div class="step active" data-step="input" aria-current="step">
+            <div class="icon"><canvas id="headsetModel" aria-label="3D eight-channel EEG headset"></canvas></div>
+            <h3><span class="step-no">01</span>EEG headset</h3><span class="step-state" id="stepInput">Awaiting recording</span>
+        </div>
+        <div class="step" data-step="encoding">
+            <div class="icon"><canvas id="encoderModel" aria-label="3D UBM token representation"></canvas></div>
+            <h3><span class="step-no">02</span>UBM Tiny</h3><span class="step-state" id="stepEncoder">EEG encoder</span>
+        </div>
+        <div class="step" data-step="brain">
+            <div class="icon"><canvas id="brainModel" tabindex="0" aria-label="Rotatable Blender model of 300 neurons showing simulated spike activity"></canvas></div>
+            <h3><span class="step-no">03</span>Robot brain</h3><span class="step-state" id="stepBrain">Drag to rotate</span>
+            <p id="modelFallback" hidden>3D unavailable. See spike data below.</p>
+        </div>
+        <div class="step" data-step="voice">
+            <div class="icon"><canvas id="voiceModel" aria-label="Sculptural sound wave representing Mazed speech"></canvas></div>
+            <h3><span class="step-no">04</span>Sophie</h3><span class="step-state" id="stepVoice">Mazed Percept-1</span>
+        </div>
+    </div>
+</section>
+<div class="toolbar">
+    <div class="field">
+        <span class="field-label">Input source</span>
+        <div class="switch" aria-label="Input source"><button id="recorded" aria-pressed="true">Recording</button><button id="live" aria-pressed="false">Live Cyton</button></div>
+    </div>
+    <label class="field select"><span class="field-label">EEG scene</span><select id="scene" aria-label="Recorded EEG scene"></select></label>
+    <label class="field select"><span class="field-label">Voice source</span><select id="output" aria-label="Voice source"><option value="new">New Mazed reply</option><option value="saved">Saved Mazed audio</option></select></label>
+    <button id="run" disabled>Run EEG → Speak</button>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<section id="reply" hidden>
+    <div><span class="tag">Selected behavior</span><h2 id="decision">Awaiting EEG</h2><p class="small" id="guidance">The voice receives only the chosen behavior instruction.</p></div>
+    <div class="response" aria-live="polite"><div class="tag" id="voiceTag">Mazed · Sophie</div><p id="text">Run a scene to hear the response.</p><audio id="audio" controls hidden></audio></div>
+</section>
+<section class="measurements" aria-label="Simulation details">
+    <div class="neural-status">
+        <span id="modelPhase">Loading 3D brain…</span><span id="modelTime">0 / 700 ms</span>
+        <progress id="modelProgress" max="700" value="0" hidden aria-label="Simulation time"></progress>
+        <span id="modelMetrics">Mean mediator release — · ATP cost —</span>
+        <button id="modelReplay" disabled>Replay spikes</button>
+    </div>
+    <div class="populations" aria-label="Neural population firing rates">
+        <div class="population" data-population="body"><span>Body</span><small>40 cells</small><b>–</b><div class="track"><i></i></div></div>
+        <div class="population" data-population="social"><span>Social input</span><small>40 cells</small><b>–</b><div class="track"><i></i></div></div>
+        <div class="population" data-population="affect"><span>Affect</span><small>60 cells</small><b>–</b><div class="track"><i></i></div></div>
+        <div class="population" data-population="regulation"><span>Regulation</span><small>30 cells</small><b>–</b><div class="track"><i></i></div></div>
+        <div class="population" data-population="memory"><span>Memory</span><small>50 cells</small><b>–</b><div class="track"><i></i></div></div>
+        <div class="population" data-population="modulation"><span>Modulation</span><small>20 cells</small><b>–</b><div class="track"><i></i></div></div>
+        <div class="population" data-population="action"><span>Action</span><small>60 cells</small><b>–</b><div class="track"><i></i></div></div>
+    </div>
+<div class="signals">
+    <section>
+        <div class="row"><h2>Headset signal</h2><span class="tag" id="sourceTag">Recorded EEG</span></div>
+        <canvas id="eeg" aria-label="Cyton waveforms over eight seconds"></canvas>
+        <p id="inputNote" class="small"></p>
+    </section>
+    <section>
+        <div class="row"><h2>Neural activity</h2><span class="tag" id="brainTag">300 neurons</span></div>
+        <canvas id="raster" aria-label="Spike raster from the first of twelve matched simulations"></canvas>
+        <div class="row small"><span id="times">Sensory input → Action</span><span id="release">Signal release —</span></div>
+        <div class="votes" id="votes"></div>
+        <p class="small" id="brainNote">Each of 12 simulations votes for a behavior.</p>
+    </section>
+</div>
+</section>
+<footer><span>Diagrammatic neural layout. Experimental transfer from public EEG. Subjective empathy remains unverified.</span><span>Raw EEG stays local · Microphone off</span></footer>
+</main>
+<script type="importmap">{"imports":{"three":"/brain3d/three.module.min.js"}}</script>
+<script type="module" src="/brain3d/view.js"></script>
+<script type="module" src="/brain3d/stage-icons.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const names={listen:"Listen",offer_help:"Offer help",recharge:"Recharge"};
+let mode="replay", ready=false, busy=false, loading=false, st, current, version=0, data, frozen=false;
+const sound=el("audio");
+const pipelineSteps=["input","encoding","brain","voice"];
+let activeStep="input";
+function setStep(step, detail){
+ activeStep=step;
+ const index=pipelineSteps.indexOf(step);
+ document.querySelectorAll(".step").forEach(item=>{
+  const i=pipelineSteps.indexOf(item.dataset.step);
+  item.classList.toggle("active",i===index);
+  item.classList.toggle("done",i<index);
+  if(i===index)item.setAttribute("aria-current","step");
+  else item.removeAttribute("aria-current");
+ });
+ if(step==="encoding"){el("stepEncoder").textContent=detail||"Encoding EEG";el("modelPhase").textContent="Encoding EEG…"}
+ if(step==="brain"){el("stepBrain").textContent=detail||"Simulating 300 cells";if(!detail)el("modelPhase").textContent="Simulating 300 cells…"}
+ if(step==="voice")el("stepVoice").textContent=detail||"Generating reply";
+ if(index>1)el("stepEncoder").textContent="64 tokens ready";
+ if(index>2)el("stepBrain").textContent="Decision selected";
+}
+async function observePipeline(){
+ if(!busy||data)return;
+ try{
+  const {phase}=await api("/status");
+  if(!busy||data)return;
+  if(phase==="encoding")setStep("encoding");
+  if(phase==="simulating"||phase==="decision")setStep("brain");
+ }catch{}
+}
+function waitForSpikeReplay(){
+ if(!window.brainViewReady)return Promise.resolve();
+ return new Promise(resolve=>{
+  let timeout;
+  const done=()=>{clearTimeout(timeout);window.removeEventListener("brain-playback-finished",done);resolve()};
+  window.addEventListener("brain-playback-finished",done,{once:true});
+  timeout=setTimeout(done,6500);
+ });
+}
+async function api(url,body){
+ const res=await fetch(url,{headers:{"X-Stage":"1","Content-Type":"application/json"},method:body?"POST":"GET",body:body?JSON.stringify(body):undefined});
+ if(!res.ok){let msg=await res.json().catch(()=>({}));throw Error(typeof msg.detail==="string"?msg.detail:"Stage error. Check the local server.")}
+ return res.json()
+}
+function ctx(id){
+ const c=el(id),w=c.clientWidth,h=c.clientHeight,k=window.devicePixelRatio||1;
+ c.width=w*k;c.height=h*k;
+ const g=c.getContext("2d");g.scale(k,k);g.font="12px Consolas,monospace";return [g,w,h];
+}
+function draw(){
+ const [g,w,h]=ctx("eeg"),dy=(h-20)/8;
+ g.fillStyle="#9faea1";
+ for(let i=0;i<8;i++)g.fillText(i+"s",36+i*(w-36)/8,h-3);
+ if(current)current.traces.forEach((v,i)=>{
+   let y=dy*(i+.5);g.fillStyle=current.rail[i]?"#d8c6a9":i?"#b9cebb":"#7f9182";g.fillText(current.sites[i],0,y+4);
+   if(current.rail[i]){g.fillText("RAILED · excluded",44,y+4);return}
+   g.beginPath();g.strokeStyle=i===0?"#738577":i<4?"#a6c1ac":"#c7e9ca";g.lineWidth=1;
+   v.forEach((u,j)=>g.lineTo(36+(w-36)*j/v.length,y-Math.max(-1,Math.min(1,u/60))*dy*.46));g.stroke()
+ });
+ const [b,bw,bh]=ctx("raster");
+ if(!data){b.fillStyle="#9faea1";b.fillText("Waiting for spike data",12,bh*.5);return}
+ for(const [ms,n] of data.spikes){b.fillStyle=n<80?"#95b49a":n<140?"#d6e7c9":n<240?"#687f6e":"#e7f2dc";b.fillRect(bw*ms/700,bh*n/300,1.25,1.15)}
+}
+function votes(){
+ el("votes").innerHTML=Object.entries(names).map(([k,label])=>{
+ const count=data?(data.votes[k]||0):0;
+ return '<div class="vote">'+label+' <b>'+(data?count:"–")+'</b><div class="track"><i style="width:'+100*count/12+'%;background:'+(data?.action===k?"#c7e9ca":"#a6bba5")+'"></i></div></div>'
+ }).join("")
+}
+function controls(){
+ for(const id of ["live","recorded","scene","output"])el(id).disabled=busy;
+ el("run").disabled=busy||!ready||!current||current.issues.length>0;
+ el("run").textContent=busy?"Running…":"Run EEG → Speak";
+}
+function renderWindow(w){
+ current=w;el("sourceTag").textContent=w.source==="replay"?"Recorded · Scene "+w.trial:"Live input · "+new Date(w.end*1000).toLocaleTimeString();
+ el("stepInput").textContent=w.issues.length?"Signal check required":w.source==="replay"?"Scene "+w.trial+" · 8 s loaded":"8 s live data";
+ el("inputNote").textContent="250 Hz · 8 s · 1–40 Hz display · Fp1 excluded · 7 channels → 4 matched sites";draw()
+}
+function reset(){
+ el("reply").hidden=true;
+ sound.pause();sound.hidden=true;sound.removeAttribute("src");data=null;frozen=false;
+ window.brainDecision=null;window.dispatchEvent(new CustomEvent("brain-decision",{detail:null}));
+ setStep("input");el("stepEncoder").textContent="EEG encoder";el("stepBrain").textContent="Drag to rotate";el("stepVoice").textContent="Mazed Percept-1";
+ el("decision").textContent="Awaiting EEG";el("text").textContent="Run a scene to hear the response.";
+ el("guidance").textContent="The voice receives only the chosen behavior instruction.";
+ el("voiceTag").textContent="Mazed · Sophie";el("release").textContent="Signal release —";
+ el("brainNote").textContent="Each of 12 simulations votes for a behavior.";
+ el("times").textContent="Sensory input → Action";votes();draw()
+}
+function source(){return {mode,trial:mode==="live"?null:Number(el("scene").value)}}
+async function refresh(){
+ if(busy||frozen||loading)return;
+ const seq=version;loading=true;
+ try{
+ const w=await api(mode==="live"?"/window?mode=live":"/window?mode=replay&trial="+source().trial);
+ if(seq!==version||busy)return;
+ renderWindow(w);el("status").textContent=w.issues.join(" · ")||(ready?"":st?.failure||"Loading the EEG encoder…");
+ }catch(e){if(seq===version&&!busy){current=null;draw();el("status").textContent=e.message}}
+ finally{loading=false;controls();if(seq!==version&&!busy)refresh()}
+}
+function change(m){
+ mode=m;version++;current=null;
+ el("recorded").setAttribute("aria-pressed",m==="replay");el("live").setAttribute("aria-pressed",m==="live");el("scene").closest(".field").hidden=m==="live";
+ el("sourceTag").textContent=m==="live"?"Waiting for Cyton":"Recorded EEG";
+ el("inputNote").textContent="";reset();controls();refresh()
+}
+async function check(){
+ try{
+ let s=await api("/status");let initial=!st;st=s;
+ if(initial){
+ el("scene").replaceChildren(...s.trials.map(n=>new Option("Scene "+n,n)));
+ if(s.trials.includes(10))el("scene").value="10";
+ if(s.missing.length&&s.saved.length===3)el("output").value="saved";
+ }
+ el("output").options[1].disabled=s.saved.length!==3;
+ ready=s.ready&&(el("output").value==="saved"?s.saved.length===3:!s.missing.length);
+ el("health").textContent=s.failure?"Model error":!s.ready?"Loading UBM Tiny…":el("output").value==="saved"?"Saved audio mode":s.missing.length?"Voice keys missing":"Mazed configured";
+ el("lamp").classList.toggle("ok",ready);
+ if(initial)change("replay");
+ if(!busy&&!frozen){
+ if(s.failure)el("status").textContent=s.failure;
+ else if(!ready&&s.ready)el("status").textContent="Set "+s.missing.join(", ")+" in .env.local.";
+ else if(ready&&current&&!current.issues.length)el("status").textContent="";
+ }
+ }catch(e){ready=false;el("health").textContent="Server unavailable";el("status").textContent=e.message}
+ controls()
+}
+async function run(){
+ if(!ready||busy||!current)return;
+ busy=true;version++;reset();controls();const saved=el("output").value==="saved";
+ const monitor=setInterval(observePipeline,160);
+ try{
+ el("status").textContent="Encoding eight seconds of EEG and simulating 12 decisions…";
+ window.dispatchEvent(new CustomEvent("brain-processing"));
+ el("decision").textContent="Processing EEG";el("text").textContent="Waiting for the brain’s decision…";
+ data=await api("/decide",source());
+ frozen=true;
+ el("reply").hidden=false;
+ renderWindow(data.window);
+ votes();
+ setStep("brain","Replay simulated spikes");
+ const playback=waitForSpikeReplay();
+ window.brainDecision=data;window.dispatchEvent(new CustomEvent("brain-decision",{detail:data}));
+ el("modelReplay").disabled=true;
+ el("decision").textContent=names[data.action];el("guidance").textContent=data.guidance;
+ el("times").textContent="300 ms input  /  400 ms choice · run 1";
+ el("release").textContent="Mean release "+Math.abs(data.release).toFixed(4);
+ el("brainNote").textContent=(data.tie?"Tie · first matching vote wins. ":"")+"Receptor block changed "+data.changes+"/12 choices.";
+ el("voiceTag").textContent=saved?"Saved Mazed audio":"Mazed · Sophie";
+ el("status").textContent="Replaying neural activity…";
+ await playback;
+ setStep("voice",saved?"Loading saved audio":"Generating reply");
+ el("status").textContent=saved?"Loading a saved reply…":"Sophie is generating a new reply via Mazed…";
+ el("text").textContent="Waiting for audio…";
+ const r=await api("/voice",{turn:data.turn,cached:saved});
+ el("voiceTag").textContent=r.provider+" · Sophie";el("text").textContent=r.text||"Voice response received";
+ sound.src="data:audio/wav;base64,"+r.wav;sound.hidden=false;
+ setStep("voice","Reply ready");
+ el("status").textContent=mode==="live"?"Captured live window. Select Live Cyton to refresh the display.":"";
+ try{await sound.play()}catch{el("status").textContent="Press Play to hear Sophie."}
+ }catch(e){el("status").textContent=e.message;el("text").textContent="No voice response played.";if(!data)el("modelPhase").textContent="Awaiting EEG"}
+ finally{clearInterval(monitor);busy=false;el("modelReplay").disabled=!data||!window.brainViewReady;controls()}
+}
+sound.addEventListener("play",()=>setStep("voice","Speaking"));
+sound.addEventListener("ended",()=>setStep("voice","Reply complete"));
+el("modelReplay").addEventListener("click",()=>setStep("brain","Replay simulated spikes"));
+el("run").onclick=run;el("live").onclick=()=>change("live");el("recorded").onclick=()=>change("replay");el("scene").onchange=()=>change("replay");
+el("output").onchange=()=>{reset();check()};window.onresize=draw;
+votes();draw();check();setInterval(()=>{if(!busy&&!document.hidden)check()},3000);setInterval(()=>{if(mode==="live"&&!document.hidden)refresh()},750);
+</script>
+</body>
+</html>
