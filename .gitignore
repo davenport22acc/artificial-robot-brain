@@ -16,3 +16,4 @@ OpenBCI-RAW*.txt
 *.npy
 *.fif
 *.safetensors
+/public/

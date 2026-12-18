@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="stage-mode" content="local">
 <title>Artificial Robot Brain · OpenBCI × Mazed</title>
 <link rel="stylesheet" href="/brain3d/stage.css">
 <script type="importmap">{"imports":{"three":"/brain3d/three.module.min.js"}}</script>
@@ -30,6 +31,7 @@
     <nav>
         <button id="watch" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="currentColor" fill="none" stroke-width="1.5"/><path d="M10 7.7 16 12l-6 4.3Z" fill="currentColor"/></svg>Watch demo</button>
         <a href="#architecture">Agent architecture <span aria-hidden="true">↘</span></a>
+        <a id="hostedDashboard" href="/legacy/">Live dashboard <span aria-hidden="true">↗</span></a>
     </nav>
 </header>
 <main>
@@ -37,6 +39,7 @@
     <div class="hero">
         <h1>Artificial <em>Robot</em> Brain</h1>
         <p>From human EEG to 300 artificial neurons and a spoken response.</p>
+        <p id="replayNotice">Recorded experiment · Saved neural activity and Mazed replies</p>
     </div>
     <div class="timeline" aria-label="Processing stages">
         <div class="step active" data-step="input" aria-current="step">
@@ -82,6 +85,7 @@
         </div>
         <p id="health" role="status">Loading the EEG encoder…</p>
         <p id="uploadHint">OpenBCI TXT · Optional events.jsonl · EEG stays on this computer</p>
+        <p id="localSetup"><a href="/datasets/cyton-screened/recording.txt">Download EEG</a> · <a href="/datasets/cyton-screened/events.jsonl">Markers and ratings</a> · <a href="https://github.com/davenport22acc/artificial-robot-brain/blob/main/docs/eeg-stage.md">Local live EEG setup ↗</a></p>
     </section>
     <div id="running" hidden>
         <button class="back" id="again">← Change input</button>

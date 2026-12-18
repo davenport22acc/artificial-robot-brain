@@ -1,3 +1,4 @@
 # Marker offsets point to exact byte positions, including on Windows.
 datasets/cyton-screened/recording.txt -text
 datasets/cyton-screened/events.jsonl text eol=lf
+web/replay-data/*.json text eol=lf

@@ -1,6 +1,9 @@
 import { drawSignal, drawRaster, drawAffect, drawMediator } from './plots.js';
+import { replayRequest } from './stage-replay.js';
 
 const el = id => document.getElementById(id);
+const hosted = document.querySelector('meta[name="stage-mode"]')?.content === 'hosted';
+document.body.classList.toggle('hosted', hosted);
 const put = (id, value) => { el(id).textContent = value; };
 const sound = el('audio'), scene = el('scene'), voice = el('output');
 const names = { listen: 'Listen', offer_help: 'Offer help', recharge: 'Recharge' };
@@ -12,6 +15,7 @@ let processing = false, inResults = false, checking = false, loadingWindow = fal
 let version = 0, elapsed = 0, error = '';
 
 async function api(url, options = {}) {
+    if (hosted) return replayRequest(url, options);
     const response = await fetch(url, { ...options, headers: { 'X-Stage': '1', ...options.headers } });
     const data = await response.json();
     if (!response.ok) throw Error(typeof data.detail === 'string' ? data.detail : 'Could not process this request.');
@@ -34,12 +38,14 @@ function activeStep(key) {
 
 function updateControls() {
     for (const id of controls) el(id).disabled = processing || !status;
+    el('upload').disabled = processing || !status || hosted;
+    el('live').disabled = processing || !status || hosted;
     const available = status?.ready && preview && !preview.issues.length;
     const voiceOK = voice.value === 'silent' || (voice.value === 'saved' ? status?.saved.length === 3 : !status?.missing.length);
     el('recorded').disabled = processing || !status?.trials.length;
     el('run').disabled = processing || !available || !voiceOK;
     let message = status?.failure || error || preview?.issues.join(' · ') || '';
-    if (!message && !status?.ready) message = 'Loading UBM Tiny…';
+    if (!message && !status?.ready) message = hosted ? 'Loading the published experiment…' : 'Loading UBM Tiny…';
     if (!message && !voiceOK) message = 'Mazed credentials or saved audio are missing.';
     if (!message && !preview) message = mode === 'live' ? 'Waiting for Cyton…' : 'Checking the recording…';
     el('health').classList.toggle('error', !!(error || status?.failure || preview?.issues.length));
@@ -87,7 +93,7 @@ function choose(source, keepSelection = false) {
     el('sceneLabel').hidden = mode === 'live';
     el('liveNote').hidden = mode !== 'live';
     put('stepInput', mode === 'live' ? 'Waiting for Cyton' : '8 channels · 250 Hz');
-    put('uploadHint', mode === 'live' ? 'Experimental · Start a Cyton TXT recording in OpenBCI GUI. Each decision needs eight new seconds.'
+    put('uploadHint', hosted ? 'Published experiment · Choose a screened scene to replay its recorded neural activity.' : mode === 'live' ? 'Experimental · Start a Cyton TXT recording in OpenBCI GUI. Each decision needs eight new seconds.'
         : 'OpenBCI TXT · Optional events.jsonl · EEG stays on this computer');
     if (mode !== 'live' && !keepSelection) {
         const record = mode === 'upload' ? uploaded : status;
@@ -123,12 +129,12 @@ async function checkStatus() {
             if (next.missing.length) voice.value = next.saved.length === 3 ? 'saved' : 'silent';
             const date = next.recordedDate ? new Date(next.recordedDate + 'T12:00:00').toLocaleDateString('en-GB',
                 {day:'numeric', month:'short', year:'numeric'}) + ' · ' : '';
-            put('dataset', next.trials.length ? date + next.trials.length + ' scenes' : 'No local recording');
+            put('dataset', next.trials.length ? date + next.trials.length + ' scenes' : 'No recording');
             choose('replay');
         }
     } catch {
         status = null;
-        error = 'Local EEG server unavailable. Retrying…';
+        error = hosted ? 'The published experiment could not be loaded. Retrying…' : 'Local EEG server unavailable. Retrying…';
     } finally {
         checking = false;
         updateControls();
@@ -136,7 +142,7 @@ async function checkStatus() {
 }
 
 async function uploadFiles(files) {
-    if (!files.length || processing || !status) return;
+    if (hosted || !files.length || processing || !status) return;
     const raw = files.filter(f => /\.txt$/i.test(f.name));
     const events = files.filter(f => /\.jsonl$/i.test(f.name));
     if (raw.length !== 1 || events.length > 1 || raw.length + events.length !== files.length) {
@@ -286,8 +292,8 @@ async function run() {
     put('selection', mode === 'live' ? 'Live Cyton' :
         (mode === 'upload' ? 'Uploaded EEG' : 'Experiment dataset') + ' · ' + scene.selectedOptions[0].text);
     put('stepInput', '8 s captured');
-    put('stepEncoder', 'Encoding…');
-    put('status', 'Encoding eight seconds of EEG with UBM Tiny…');
+    put('stepEncoder', hosted ? 'Saved UBM features' : 'Encoding…');
+    put('status', hosted ? 'Loading recorded UBM and neural simulation results…' : 'Encoding eight seconds of EEG with UBM Tiny…');
     activeStep('encoding');
     updateControls();
     const observe = setInterval(async () => {
@@ -303,10 +309,10 @@ async function run() {
     try {
         result = await post('/decide', selectedWindow());
         clearInterval(observe);
-        put('stepEncoder', '64 × 192 features');
+        put('stepEncoder', hosted ? '64 × 192 · saved' : '64 × 192 features');
         put('voiceTag', saved ? 'Saved Mazed audio · Sophie' : 'Mazed · Sophie');
         put('text', 'Waiting for audio…');
-        put('status', 'Replaying 700 ms of simulated activity at reduced speed.');
+        put('status', hosted ? 'Playing back the recorded 700 ms neural simulation.' : 'Replaying 700 ms of simulated activity at reduced speed.');
         renderDecision();
         await replay();
         if (voice.value === 'silent') {
@@ -401,6 +407,14 @@ el('watch').onclick = () => {
 };
 video.onclose = () => el('player').replaceChildren();
 
+if (hosted) {
+    put('uploadInfo', 'Local app');
+    el('live').querySelector('small').textContent = 'Local app';
+    el('upload').title = el('live').title = 'Available in the local app';
+    el('run').textContent = 'Replay';
+    voice.options[0].disabled = true;
+    voice.value = 'saved';
+}
 updateControls();
 checkStatus();
 setInterval(() => { if (!document.hidden) checkStatus(); }, 3500);

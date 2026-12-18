@@ -9,7 +9,7 @@
 [![Encoder](https://img.shields.io/badge/Meta-UBM_Tiny-3150a2?style=flat-square)](eeg/stage_encoder.py)
 [![Voice](https://img.shields.io/badge/Mazed-Sophie-a33e2b?style=flat-square)](mazed/stage_voice.py)
 
-[**Watch the demo ↗**](https://youtube.com/shorts/q6grxS3aTek) &nbsp; · &nbsp; [Run locally](#run-the-demo) &nbsp; · &nbsp; [EEG dataset](datasets/cyton-screened) &nbsp; · &nbsp; [Results](#what-happened-in-the-experiments)
+[**Watch the demo ↗**](https://youtube.com/shorts/q6grxS3aTek) &nbsp; · &nbsp; [Hosted experiment](https://artificial-robot-brain.vercel.app/) &nbsp; · &nbsp; [Run locally](#run-the-demo) &nbsp; · &nbsp; [EEG dataset](datasets/cyton-screened) &nbsp; · &nbsp; [Results](#what-happened-in-the-experiments)
 
 <img src="mazed/brain3d/neuron.png" width="720" alt="Glass-like neuron with branching dendrites, a coral cell body and a long axon ending in synaptic terminals">
 
@@ -124,6 +124,8 @@ This earlier control uses a synthetic input. Each dot is a simulated spike. The 
 </details>
 
 ## Run the demo
+
+The [public website](https://artificial-robot-brain.vercel.app/) has a recorded replay of the 11 published scenes with saved neural activity and Mazed voice responses. Use the local app for new EEG input, fresh UBM inference and new replies. See [Fly and Vercel deployment](docs/deployment.md).
 
 Use [the environment and checkpoint guide](docs/eeg-stage.md#setup) for the two Python environments, [UBM Tiny](https://huggingface.co/facebook/universal-brain-tiny/tree/ac2d45b0aa5da5dd93c96b5ae90b2204d1b9a769) and public training artifacts. From the repository root in PowerShell, with the environments installed and model files in `data/tiny`, run the training pipeline once, then start the app.
 

@@ -32,6 +32,7 @@ from .stage_voice import GUIDE, settings, speak
 BRAIN_ASSETS = {
     "view.js": "application/javascript",
     "stage-ui.js": "application/javascript",
+    "stage-replay.js": "application/javascript",
     "plots.js": "application/javascript",
     "stage-icons.js": "application/javascript",
     "three.module.min.js": "application/javascript",

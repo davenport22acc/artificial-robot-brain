@@ -2,6 +2,12 @@
 
 [Watch the demo on YouTube](https://youtube.com/shorts/q6grxS3aTek) · [Open the local app](http://127.0.0.1:8770/)
 
+## Hosted experiment
+
+The public Vercel and Fly builds serve the white EEG interface at `/`. Select one of the eleven released scenes and press **Replay** to view the previously computed UBM and neural simulation results, including the receptor-blocking comparison. The voice selector plays stored, generic Mazed Percept-1 replies. New EEG uploads, direct headset access, fresh model inference and new Mazed generation use the local app.
+
+The [deployment instructions](deployment.md) cover both platforms. The [live dashboard](https://artificial-robot-brain.vercel.app/legacy/) uses the independent shared-brain service.
+
 ## Run a decision
 
 Choose one source, select a screened scene or window if available, then press **Start**. Follow the signal from the headset through UBM Tiny and the 300 simulated neurons to Sophie's spoken reply. Open **Agent architecture** to see how the components connect.

@@ -1,0 +1,83 @@
+{
+  "trials": [
+    7,
+    9,
+    10,
+    11,
+    12,
+    14,
+    15,
+    16,
+    17,
+    19,
+    20
+  ],
+  "recordedDate": null,
+  "total": 11,
+  "saved": [
+    "listen",
+    "offer_help",
+    "recharge"
+  ],
+  "ready": true,
+  "failure": null,
+  "missing": [
+    "hosted replay"
+  ],
+  "phase": "idle",
+  "recorded": true,
+  "format": 1,
+  "description": "Previously computed UBM Tiny encoding and neural simulation results for the eleven released, screened EEG scenes",
+  "encoder": {
+    "model": "facebook/universal-brain-tiny",
+    "revision": "ac2d45b0aa5da5dd93c96b5ae90b2204d1b9a769"
+  },
+  "training": {
+    "dataset": "huytungst/EEGEmotions-27",
+    "revision": "4b8c590e227b2dee179741664acb623991d14f15"
+  },
+  "seeds": [
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109,
+    110,
+    111,
+    112
+  ],
+  "input_sha256": {
+    "released EEG": "f705c21d3ef746b6a06471f82714d283a31e49465bddf64c5ead6488de50e149",
+    "released ratings and markers": "26dd79ef70c16855ee4a92ea9cbc339b36ccfbb105458eebdab8051573b8a338",
+    "encoder configuration": "9536e5d5d472cd0af1983162c87916c95147444831162b947540f628f3e7abfa",
+    "encoder weights": "742cbbc2204b4439769296f3aa5e1081d295b8fcfd74ca369e690f3f6d9f100b",
+    "public-trained adapter": "500dcdeb6b34c1839d5c08cc31cc9ef2b77d6828b638fb6957741cff9650c78c",
+    "public-trained circuit": "5ad0a588519f4c774b25adad38ab5dbe11c9376e2cf6006170e4e069ac5f6426"
+  },
+  "results": {
+    "screened_scenes": 11,
+    "paired_ratings": 11,
+    "scenes_with_release": 2,
+    "runs": 132,
+    "choices_changed_by_block": 1,
+    "spearman_distress_vs_mean_release": -0.0073720978077448564
+  },
+  "output_sha256": {
+    "trial-10.json": "abcc30347b0c605b623abdbbf4cad3784b8b5c7a0df8e83d4b6249dc4d8ad635",
+    "trial-11.json": "5dc1141ed1362b9973c9df960a40ea6d151cd714f148bc446eeaa7721f28328f",
+    "trial-12.json": "20942cedb573b93534de18412e3676d48988bb70b9dc4397e16f17383b7f7cb5",
+    "trial-14.json": "2eb7ec01d089de759ad1683f9df2103e3afb63a70d7c65573109503ebb296742",
+    "trial-15.json": "18294d68eb0aacf33129441ae19dc8fb7cd6985f1ca48cd19847119d6f07e06a",
+    "trial-16.json": "17e0fedba914992927ab7ccf8c9c12749bcee2f34d80a462b4101bebd0d905b1",
+    "trial-17.json": "18880599d2a64670dea8284b54fe7d04afac155ea579a966f72e3574715855bc",
+    "trial-19.json": "833eae2acc3e78e0f005b3f7be024cd2fe4986265f5886798739289ac339be61",
+    "trial-20.json": "dbddb1b9f9c1d8c0b0ce36477cdd5b4b9f9b9f89b4c422a78f78b9f7c8c96c8d",
+    "trial-7.json": "fa5bd6449f7c701a2259882e5054c90b9e910de3872de809e085c62592012abe",
+    "trial-9.json": "e6414db86fbed984b7429249c5e49c64cca78ed377ff2068796716ac93dc90fc",
+    "voices.json": "a291cd52e95d738d25644c10355f82b7df1b471a5990209d05c2f6bcc1d0aeaa"
+  }
+}
