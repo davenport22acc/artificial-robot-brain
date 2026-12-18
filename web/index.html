@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1317">
+<title>Artificial robot brain</title>
+<style>
+:root {
+  --surface: #0f1317;
+  --panel: #151a1f;
+  --line: rgba(231, 235, 238, 0.09);
+  --line-strong: rgba(231, 235, 238, 0.18);
+  --content: #e7ebee;
+  --muted: #9aa4ad;
+  --signal: #4fd1c5;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --press: 120ms;
+  --quick: 180ms;
+  --sheet: 320ms;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body {
+  margin: 0;
+  height: 100dvh;
+  background: var(--surface);
+  color: var(--content);
+  font: 15px/1.5 -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+body { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+h1, h2, p { margin: 0; }
+button {
+  font: inherit;
+  font-weight: 500;
+  color: var(--content);
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  padding: 8px 16px;
+  min-height: 40px;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform var(--press) var(--ease-out), background-color var(--quick) ease, opacity var(--quick) ease;
+}
+button:active { transform: scale(0.97); }
+button:disabled { opacity: 0.4; cursor: default; transform: none; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--content); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  button:not(:disabled):hover { background: rgba(231, 235, 238, 0.06); }
+  button.primary:not(:disabled):hover { background: #ffffff; }
+}
+button.primary { background: var(--content); color: var(--surface); border-color: var(--content); }
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 16px 24px;
+  padding-top: max(16px, env(safe-area-inset-top, 0px));
+  border-bottom: 1px solid var(--line);
+}
+.brand { margin-right: auto; min-width: 0; }
+.brand h1 { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+.brand p { color: var(--muted); font-size: 14px; }
+.clock { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.live { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.live.on i { background: var(--signal); }
+.switch { display: inline-flex; align-items: center; gap: 12px; padding: 8px 14px 8px 10px; }
+.switch .track { width: 36px; height: 20px; border-radius: 10px; background: rgba(231, 235, 238, 0.16); position: relative; transition: background-color var(--quick) ease; }
+.switch .knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--content); transition: transform var(--quick) var(--ease-out); }
+.switch[aria-checked="true"] .track { background: var(--signal); }
+.switch[aria-checked="true"] .knob { transform: translateX(16px); background: var(--surface); }
+.switch b { font-weight: 500; font-variant-numeric: tabular-nums; }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; min-height: 0; }
+.stage { position: relative; display: grid; grid-template-columns: 116px minmax(0, 1fr); padding: 8px 20px 8px 24px; min-height: 0; }
+.labels { position: relative; }
+.labels div { position: absolute; left: 0; right: 12px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.labels i { flex: none; width: 3px; align-self: stretch; border-radius: 2px; }
+.plot { position: relative; min-height: 0; }
+.plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.banner {
+  position: absolute; left: 140px; right: 20px; top: 40px;
+  background: var(--panel); border: 1px solid var(--line-strong); border-radius: 12px;
+  padding: 14px 16px; font-size: 14px;
+}
+.banner code { font: 13px ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted); }
+
+aside { border-left: 1px solid var(--line); padding: 20px 24px; display: flex; flex-direction: column; gap: 28px; overflow-y: auto; overscroll-behavior: contain; }
+aside h2 { font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: 10px; }
+.action { font-size: 40px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.1; min-height: 44px; }
+.action.pending { color: var(--muted); }
+.guidance { color: var(--muted); font-size: 14px; margin-top: 8px; min-height: 42px; }
+.bars { display: grid; gap: 8px; }
+.bar { display: grid; grid-template-columns: 92px minmax(0, 1fr) 56px; align-items: center; gap: 10px; font-size: 13px; }
+.bar span:first-child { color: var(--muted); }
+.bar .meter, .energy .meter { height: 6px; border-radius: 3px; background: rgba(231, 235, 238, 0.08); overflow: hidden; }
+.bar .meter i, .energy .meter i { display: block; height: 100%; width: 100%; transform-origin: left; transform: scaleX(0); transition: transform 240ms var(--ease-out); border-radius: 3px; }
+.bar b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+.race { margin-top: 16px; }
+.race .bar span:first-child { color: var(--content); }
+.race .bar.lose .meter i { background: rgba(231, 235, 238, 0.28) !important; }
+.race .bar.lose span:first-child, .race .bar.lose b { color: var(--muted); }
+.fb { margin-top: 18px; display: grid; gap: 8px; }
+.fb > span { font-size: 13px; color: var(--muted); }
+.fb-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.fb-btns button { padding: 8px 6px; font-size: 14px; }
+.fb-result { font-size: 13px; color: var(--muted); min-height: 20px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.energy { display: grid; grid-template-columns: 64px minmax(0, 1fr) 56px; align-items: center; gap: 10px; }
+.energy span { color: var(--muted); font-size: 13px; }
+.energy .meter i { background: #e2a35c; }
+.energy b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+.mem { display: grid; gap: 6px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.mem div { display: grid; grid-template-columns: minmax(0, 1fr) 64px 64px; gap: 8px; }
+.mem span:first-child { color: var(--muted); }
+.mem b { font-weight: 500; text-align: right; }
+.mem em { font-style: normal; text-align: right; color: var(--muted); }
+.mem em.up { color: var(--signal); }
+
+footer {
+  display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+  padding: 14px 24px;
+  padding-bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line);
+}
+.distress { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+.distress span { color: var(--muted); font-size: 14px; }
+.distress b { font-size: 28px; font-weight: 650; font-variant-numeric: tabular-nums; min-width: 1.4em; text-align: right; }
+.distress small { color: var(--muted); font-size: 14px; }
+footer input[type="range"] { flex: 0 1 280px; accent-color: var(--content); min-height: 40px; }
+.keys { margin-left: auto; color: var(--muted); font-size: 13px; }
+
+.compare {
+  position: absolute; inset: 0;
+  background: var(--surface);
+  padding: 20px 24px;
+  display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 16px;
+  opacity: 0; transform: scale(0.98);
+  transition: opacity var(--sheet) var(--ease-out), transform var(--sheet) var(--ease-out);
+}
+.compare.open { opacity: 1; transform: none; }
+.cmp-head { display: flex; align-items: flex-start; gap: 16px; }
+.cmp-head div { margin-right: auto; }
+.cmp-head h2 { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.cmp-head p { color: var(--muted); font-size: 14px; margin-top: 4px; }
+.cmp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; min-height: 0; }
+.cmp-grid figure { margin: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; min-height: 0; }
+.cmp-grid figcaption { font-size: 15px; font-weight: 500; }
+.cmp-grid figcaption span { color: var(--muted); font-weight: 400; margin-left: 6px; }
+.cmp-grid .plot { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.verdict { display: flex; align-items: baseline; gap: 14px; opacity: 0; transform: scale(0.95); transform-origin: left; transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out); }
+.verdict.in { opacity: 1; transform: none; }
+.verdict b { font-size: 32px; font-weight: 650; letter-spacing: -0.02em; }
+.verdict span { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 960px) {
+  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(420px, 1fr) auto; overflow-y: auto; }
+  aside { border-left: 0; border-top: 1px solid var(--line); }
+  .keys { display: none; }
+  .brand p { display: none; }
+}
+@media (pointer: coarse) { input { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0ms !important; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>Artificial robot brain</h1>
+    <p>Version 3. Coupling adds their distress to the robot’s own error.</p>
+  </div>
+  <span class="clock" id="clock">0.0 s simulated</span>
+  <span class="live" id="live"><i></i><span>Connecting</span></span>
+  <button class="switch" id="coupling" role="switch" aria-checked="true" aria-label="Empathy coupling">
+    <span class="track"><span class="knob"></span></span>
+    <span>Empathy coupling <b id="lambda">on</b></span>
+  </button>
+</header>
+
+<main>
+  <section class="stage" aria-label="Live spike raster">
+    <div class="labels" id="labels"></div>
+    <div class="plot"><canvas id="raster" role="img" aria-label="Spikes of all 300 neurons over the last three seconds, grouped by population"></canvas></div>
+    <div class="banner" id="banner" role="alert" hidden></div>
+    <div class="compare" id="compare" role="dialog" aria-labelledby="cmpTitle" hidden>
+      <div class="cmp-head">
+        <div>
+          <h2 id="cmpTitle">Same moment, two brains</h2>
+          <p id="cmpSub"></p>
+        </div>
+        <button id="cmpClose">Close</button>
+      </div>
+      <div class="cmp-grid">
+        <figure>
+          <figcaption>Coupling off<span>λ = 0</span></figcaption>
+          <div class="plot"><canvas id="cmpOff" role="img" aria-label="Spikes with coupling off"></canvas></div>
+          <div class="verdict" id="vOff"><b></b><span></span></div>
+        </figure>
+        <figure>
+          <figcaption>Coupling on<span>λ = 1</span></figcaption>
+          <div class="plot"><canvas id="cmpOn" role="img" aria-label="Spikes with coupling on"></canvas></div>
+          <div class="verdict" id="vOn"><b></b><span></span></div>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <aside>
+    <section aria-live="polite">
+      <h2>Chosen action</h2>
+      <div class="action pending" id="action">Waiting</div>
+      <p class="guidance" id="guidance">Set their distress and send it. The winning action is a vote, with a little randomness.</p>
+      <div class="bars race" id="race"></div>
+      <div class="fb">
+        <span id="fbPrompt">Set distress to what it is now.</span>
+        <div class="fb-btns">
+          <button id="record" disabled>Record outcome</button>
+          <button id="skip" disabled>Skip</button>
+        </div>
+      </div>
+      <p class="fb-result" id="fbResult"></p>
+    </section>
+    <section>
+      <h2>Population activity</h2>
+      <div class="bars" id="pops"></div>
+    </section>
+    <section>
+      <h2>Robot battery and fatigue</h2>
+      <div class="energy"><span>Battery</span><div class="meter"><i id="energyFill"></i></div><b id="energy">–</b></div>
+      <div class="energy"><span>Fatigue</span><div class="meter"><i id="fatigueFill" style="background:#c39bf0"></i></div><b id="fatigue">–</b></div>
+    </section>
+    <section>
+      <h2>Last learning step</h2>
+      <div class="mem" id="mem">
+        <div><span>Reward</span><b id="mReward">–</b><em></em></div>
+        <div><span>Wiring change</span><b id="mWire">–</b><em></em></div>
+        <div><span>Coupling after</span><b id="mCouple">–</b><em></em></div>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<footer>
+  <label class="distress" for="distress"><span>Person’s distress</span><b id="dval">8</b><small>/ 10</small></label>
+  <input type="range" id="distress" min="0" max="10" step="1" value="8">
+  <button class="primary" id="send">Send to brain</button>
+  <button id="compareBtn">Compare coupling</button>
+  <p class="keys">0–9 distress · Enter send · R record · S skip · C compare · L coupling</p>
+</footer>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const GROUPS = [
+    { key: "body", label: "Body", color: "#e2a35c" },
+    { key: "social", label: "Social", color: "#7aa7ff" },
+    { key: "affect", label: "Affect", color: "#c39bf0" },
+    { key: "regulation", label: "Regulation", color: "#6fcfa6" },
+    { key: "memory", label: "Memory", color: "#a8b5c2" },
+    { key: "modulation", label: "Modulation", color: "#ee8a9a" },
+    { key: "listen", label: "Listen", color: "#f1f3f5" },
+    { key: "offer_help", label: "Offer help", color: "#4fd1c5" },
+    { key: "recharge", label: "Recharge", color: "#f2cc6b" },
+  ];
+  const ACTIONS = ["listen", "offer_help", "recharge"];
+  const NAME = Object.fromEntries(GROUPS.map((g) => [g.key, g.label]));
+  const COLOR = Object.fromEntries(GROUPS.map((g) => [g.key, g.color]));
+  const N = 300, SPAN = 3000, GAP = 5, TOP = 26, BOTTOM = 22, MAX_HZ = 60, CMP_GUTTER = 84;
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const params = new URLSearchParams(location.search);
+  if (params.get("token")) sessionStorage.setItem("brainToken", params.get("token"));
+  const token = sessionStorage.getItem("brainToken");
+
+  async function api(path, body) {
+    const headers = {};
+    if (token) headers.Authorization = "Bearer " + token;
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const res = await fetch(path, {
+      method: body === undefined ? "GET" : "POST",
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const err = new Error("HTTP " + res.status);
+      err.status = res.status;
+      try { err.detail = (await res.json()).detail; } catch {}
+      throw err;
+    }
+    return res.json();
+  }
+
+  const groupOf = new Int8Array(N);
+  let inhibitory = new Uint8Array(N);
+  let ranges = {};
+
+  function applyLayout(layout) {
+    ranges = {};
+    for (const g of GROUPS) {
+      ranges[g.key] = layout.populations[g.key] || layout.actions[g.key];
+    }
+    GROUPS.forEach((g, gi) => {
+      const [a, b] = ranges[g.key];
+      for (let n = a; n < b; n++) groupOf[n] = gi;
+    });
+    inhibitory = new Uint8Array(N);
+    for (const n of layout.inhibitory) inhibitory[n] = 1;
+  }
+
+  function bucketize(win) {
+    const buckets = GROUPS.map(() => [{ ms: [], n: [] }, { ms: [], n: [] }]);
+    for (let i = 0; i < win.t.length; i++) {
+      const n = win.n[i];
+      const b = buckets[groupOf[n]][inhibitory[n]];
+      b.ms.push(win.start_ms + win.t[i]);
+      b.n.push(n);
+    }
+    return buckets;
+  }
+
+  function rowGeometry(height) {
+    const rowH = (height - TOP - BOTTOM - GAP * (GROUPS.length - 1)) / N;
+    return { rowH, y: (n) => TOP + groupOf[n] * GAP + n * rowH };
+  }
+
+  function sizeCanvas(cv) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+    }
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
+
+  function paintSpikes(ctx, buckets, t0, t1, width, geo) {
+    const sx = width / (t1 - t0);
+    const h = Math.max(1, geo.rowH * 0.9);
+    buckets.forEach((pair, gi) => {
+      ctx.fillStyle = GROUPS[gi].color;
+      pair.forEach((b, inh) => {
+        ctx.globalAlpha = inh ? 0.5 : 0.95;
+        for (let i = 0; i < b.ms.length; i++) {
+          const ms = b.ms[i];
+          if (ms > t1) break;
+          if (ms < t0) continue;
+          ctx.fillRect((ms - t0) * sx, geo.y(b.n[i]), 1.8, h);
+        }
+      });
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  const raster = $("raster");
+  const labels = $("labels");
+
+  function layoutLabels() {
+    const h = raster.clientHeight;
+    const geo = rowGeometry(h);
+    labels.replaceChildren();
+    GROUPS.forEach((g) => {
+      const [a, b] = ranges[g.key];
+      const el = document.createElement("div");
+      el.style.top = geo.y(a) + "px";
+      el.style.height = (b - a) * geo.rowH + "px";
+      const sw = document.createElement("i");
+      sw.style.background = g.color;
+      const tx = document.createElement("span");
+      tx.textContent = g.label;
+      el.append(sw, tx);
+      labels.append(el);
+    });
+  }
+
+  let windows = [];
+  let latestEnd = 0;
+  let viewEnd = 0;
+  let paused = false;
+  const queue = [];
+  let online = false;
+
+  function addWindow(win, kind, extra = {}) {
+    const w = { ...extra, kind, start: win.start_ms, dur: win.duration_ms, buckets: bucketize(win), shown: false, done: false };
+    windows.push(w);
+    latestEnd = Math.max(latestEnd, w.start + w.dur);
+    windows = windows.filter((x) => x.start + x.dur > viewEnd - SPAN - 1000);
+    return w;
+  }
+
+  function drawRaster() {
+    const { ctx, w, h } = sizeCanvas(raster);
+    ctx.clearRect(0, 0, w, h);
+    const geo = rowGeometry(h);
+    const t0 = viewEnd - SPAN, sx = w / SPAN;
+    ctx.font = "13px -apple-system, system-ui, sans-serif";
+    ctx.textBaseline = "middle";
+    for (const win of windows) {
+      if (win.start + win.dur < t0 || win.start > viewEnd || win.kind === "idle") continue;
+      const x0 = (win.start - t0) * sx;
+      const x1 = (Math.min(win.start + win.dur, viewEnd) - t0) * sx;
+      ctx.fillStyle = win.kind === "decision" ? "rgba(231,235,238,0.07)" : "rgba(238,138,154,0.09)";
+      ctx.fillRect(x0, TOP - 6, x1 - x0, h - TOP - BOTTOM + 10);
+      ctx.fillStyle = "#e7ebee";
+      ctx.fillText(win.label + (win.done && win.result ? "  →  " + win.result : ""), x0 + 6, 12);
+    }
+    for (const win of windows) {
+      if (win.start + win.dur < t0 || win.start > viewEnd) continue;
+      paintSpikes(ctx, win.buckets, t0, viewEnd, w, geo);
+    }
+    ctx.fillStyle = "#9aa4ad";
+    ctx.textBaseline = "alphabetic";
+    for (let s = 0; s <= 3; s++) {
+      const x = w - s * 1000 * sx;
+      const text = s === 0 ? "now" : "−" + s + " s";
+      const tw = ctx.measureText(text).width;
+      ctx.fillText(text, Math.min(Math.max(x - tw / 2, 0), w - tw), h - 4);
+    }
+  }
+
+  function setLive(state, text) {
+    const el = $("live");
+    el.classList.toggle("on", state);
+    el.lastElementChild.textContent = text;
+  }
+
+  function showBanner(html) {
+    const b = $("banner");
+    if (html) { b.innerHTML = html; b.hidden = false; } else { b.hidden = true; }
+  }
+
+  function handleError(err) {
+    online = false;
+    setLive(false, "Offline");
+    if (err.status === 401 || err.status === 403) {
+      showBanner("The brain API needs a token. Open this page with <code>?token=&lt;BRAIN_TOKEN&gt;</code>, or start the server with <code>DEMO_NO_AUTH=1</code>.");
+    } else if (err.status) {
+      showBanner("The brain service answered with an error (" + err.status + "). " + (err.detail ? String(err.detail) : "Check the server log."));
+    } else {
+      showBanner("The brain service isn’t reachable. Start it with <code>DEMO_NO_AUTH=1 python -m uvicorn brain.service:create_app --factory</code> and reload.");
+    }
+  }
+
+  function makeBars(container, keys) {
+    const out = {};
+    for (const k of keys) {
+      const row = document.createElement("div");
+      row.className = "bar";
+      row.innerHTML = '<span></span><div class="meter"><i></i></div><b>0 Hz</b>';
+      row.firstChild.textContent = NAME[k] || k;
+      row.querySelector("i").style.background = COLOR[k];
+      container.append(row);
+      out[k] = row;
+    }
+    return out;
+  }
+  const popBars = makeBars($("pops"), GROUPS.slice(0, 6).map((g) => g.key));
+  const raceBars = makeBars($("race"), ACTIONS);
+
+  function setBar(row, hz) {
+    row.querySelector("i").style.transform = "scaleX(" + Math.min(1, hz / MAX_HZ).toFixed(3) + ")";
+    row.querySelector("b").textContent = Math.round(hz) + " Hz";
+  }
+
+  function setEnergy(e) {
+    $("energyFill").style.transform = "scaleX(" + e.toFixed(3) + ")";
+    $("energy").textContent = Math.round(e * 100) + "%";
+  }
+
+  const GUIDANCE = {
+    listen: "Reflect what you heard in one sentence, then give the speaker room.",
+    offer_help: "Acknowledge what they shared and ask whether they want a suggestion.",
+    recharge: "Keep it brief. The robot is taking a short pause.",
+  };
+  function setFatigue(f) {
+    $("fatigueFill").style.transform = "scaleX(" + f.toFixed(3) + ")";
+    $("fatigue").textContent = Math.round(f * 100) + "%";
+  }
+  function showCoupling(value) {
+    $("coupling").setAttribute("aria-checked", String(value > 0));
+    $("lambda").textContent = value > 0 ? Number(value).toFixed(2) : "off";
+  }
+  function applyLive(s) {
+    setEnergy(s.energy);
+    setFatigue(s.fatigue);
+    showCoupling(s.coupling);
+    openId = s.decision_id;
+    const pending = Boolean(s.decision_id);
+    $("send").disabled = pending;
+    $("record").disabled = !pending;
+    $("skip").disabled = !pending;
+    $("coupling").disabled = pending;
+    $("compareBtn").disabled = pending;
+  }
+
+  let seenMs = 0;
+  let openId = null;
+  let awaiting = null;
+  let awaitingOutcome = null;
+
+  function showLearning(event) {
+    const skipped = event.after === null || event.after === undefined;
+    $("mCouple").textContent = Number(event.coupling_after).toFixed(2);
+    if (skipped) {
+      $("mReward").textContent = "–";
+      $("mWire").textContent = "0";
+      $("fbResult").textContent = "Skipped. The wiring stayed as it was.";
+      return;
+    }
+    const reward = event.reward;
+    const change = event.weight_change;
+    $("mReward").textContent = (reward >= 0 ? "+" : "−") + Math.abs(reward).toFixed(3);
+    $("mWire").textContent = (change >= 0 ? "+" : "−") + Math.abs(change).toFixed(2);
+    $("fbResult").textContent = change === 0
+      ? "The error changed, and the learning gate stayed closed."
+      : reward >= 0
+        ? "The error fell, so the pathway that fired was strengthened."
+        : "The error rose, so the pathway that fired was weakened.";
+  }
+
+  function takeWindow(w) {
+    seenMs = Math.max(seenMs, w.start_ms + w.duration_ms);
+    if (w.kind === "decision" && awaiting) {
+      const d = awaiting;
+      awaiting = null;
+      addWindow(w, "decision", {
+        rates: w.rates_hz,
+        decision: { ...d, guidance: GUIDANCE[d.action] },
+        distress: d.distress,
+        label: "Distress " + d.distress + "/10",
+        result: NAME[d.action],
+      });
+      return;
+    }
+    if (w.kind === "outcome" && awaitingOutcome) {
+      const event = awaitingOutcome;
+      awaitingOutcome = null;
+      addWindow(w, "outcome", { rates: w.rates_hz, label: "Outcome" });
+      showLearning(event);
+      return;
+    }
+    addWindow(w, "idle", { rates: w.rates_hz });
+  }
+
+  function onWindowStart(win) {
+    if (win.kind === "decision") {
+      const a = $("action");
+      a.textContent = "Deciding";
+      a.className = "action pending";
+      a.style.color = "";
+      $("guidance").textContent = "Distress " + win.distress + "/10 is driving the social neurons.";
+    }
+  }
+
+  function onWindowEnd(win) {
+    if (win.rates) {
+      for (const k in popBars) setBar(popBars[k], win.rates[k] || 0);
+    }
+    if (win.kind === "decision") {
+      const d = win.decision;
+      const a = $("action");
+      a.textContent = NAME[d.action];
+      a.className = "action";
+      a.style.color = COLOR[d.action];
+      $("guidance").textContent = d.guidance;
+      for (const k of ACTIONS) {
+        setBar(raceBars[k], d.rates_hz[k]);
+        raceBars[k].classList.toggle("lose", k !== d.action);
+      }
+      setEnergy(d.energy);
+      $("fbResult").textContent = "";
+    }
+  }
+
+  function advanceWindows() {
+    for (const w of windows) {
+      if (!w.shown && viewEnd >= w.start) { w.shown = true; onWindowStart(w); }
+      if (!w.done && viewEnd >= w.start + w.dur) { w.done = true; onWindowEnd(w); }
+    }
+  }
+
+  function enqueue(job) { queue.push(job); }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function pump() {
+    for (;;) {
+      try {
+        if (!online) { await sleep(2000); await connect(); continue; }
+        if (queue.length) { await queue.shift()(); continue; }
+        if (document.hidden || paused) { await sleep(150); continue; }
+        const r = await api("/activity?after_ms=" + seenMs);
+        applyLive(r.state);
+        if (r.windows.length) r.windows.forEach(takeWindow);
+        else await sleep(70);
+      } catch (err) {
+        if (err.status === 409) {
+          showBanner(String(err.detail || "Finish the open decision first."));
+          await sleep(400);
+          continue;
+        }
+        handleError(err);
+      }
+    }
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(100, now - last);
+    last = now;
+    if (!paused) {
+      viewEnd = Math.min(latestEnd, viewEnd + dt);
+      if (latestEnd - viewEnd > 900) viewEnd = latestEnd - 900;
+    }
+    advanceWindows();
+    drawRaster();
+    $("clock").textContent = (viewEnd / 1000).toFixed(1) + " s simulated";
+    requestAnimationFrame(frame);
+  }
+
+  let connecting = false;
+  async function connect() {
+    if (connecting || online) return;
+    connecting = true;
+    try {
+      const [layout, activity] = await Promise.all([api("/layout"), api("/activity?after_ms=0")]);
+      applyLayout(layout);
+      layoutLabels();
+      applyLive(activity.state);
+      seenMs = latestEnd = viewEnd = activity.simulated_ms;
+      windows = [];
+      online = true;
+      showBanner("");
+      setLive(true, "Live");
+    } catch (err) {
+      handleError(err);
+    } finally {
+      connecting = false;
+    }
+  }
+
+  const slider = $("distress");
+  slider.addEventListener("input", () => ($("dval").textContent = slider.value));
+
+  function send() {
+    if (!online || $("send").disabled) return;
+    const d = Number(slider.value);
+    enqueue(async () => {
+      awaiting = { ...(await api("/observe", { distress: d / 10 })), distress: d };
+    });
+  }
+
+  function record(after) {
+    if (!openId || !online || $("record").disabled) return;
+    const id = openId;
+    const shown = after === null ? null : Number(slider.value);
+    enqueue(async () => {
+      const event = await api("/outcome", {
+        decision_id: id,
+        after: shown === null ? null : shown / 10,
+      });
+      if (shown === null) showLearning(event);
+      else awaitingOutcome = event;
+    });
+  }
+
+  function toggleCoupling() {
+    if (!online || $("coupling").disabled) return;
+    const next = $("coupling").getAttribute("aria-checked") === "true" ? 0 : 1;
+    showCoupling(next);
+    enqueue(async () => showCoupling((await api("/coupling", { value: next })).coupling));
+  }
+
+  const cmp = $("compare");
+  let cmpAnim = 0;
+  function openCompare(runs, d) {
+    paused = true;
+    setLive(false, "Paused");
+    $("cmpSub").textContent = "Distress " + d + "/10, sent at the same moment. Same neurons and the same noise. Only the connection from social to affect neurons differs.";
+    cmp.hidden = false;
+    requestAnimationFrame(() => cmp.classList.add("open"));
+    const panes = [
+      { cv: $("cmpOff"), v: $("vOff"), run: runs.uncoupled },
+      { cv: $("cmpOn"), v: $("vOn"), run: runs.coupled },
+    ];
+    for (const p of panes) {
+      p.buckets = bucketize(p.run.window);
+      p.v.classList.remove("in");
+      p.v.querySelector("b").textContent = NAME[p.run.action];
+      p.v.querySelector("b").style.color = COLOR[p.run.action];
+      p.v.querySelector("span").textContent = "Affect " + p.run.rates_hz.affect.toFixed(1) + " Hz · Offer help " + p.run.rates_hz.offer_help.toFixed(1) + " Hz";
+    }
+    const dur = panes[0].run.window.duration_ms;
+    const start0 = panes.map((p) => p.run.window.start_ms);
+    const t0 = performance.now();
+    const length = reduceMotion ? 0 : 900;
+    cancelAnimationFrame(cmpAnim);
+    const step = (now) => {
+      const k = length ? Math.min(1, (now - t0) / length) : 1;
+      if (k > 0) panes.forEach((p, i) => {
+        const { ctx, w, h } = sizeCanvas(p.cv);
+        ctx.clearRect(0, 0, w, h);
+        const geo = rowGeometry(h);
+        ctx.font = "12px -apple-system, system-ui, sans-serif";
+        ctx.textBaseline = "middle";
+        GROUPS.forEach((g) => {
+          const [a, b] = ranges[g.key];
+          ctx.fillStyle = g.key === "affect" ? "#e7ebee" : "#9aa4ad";
+          ctx.fillText(g.label, 12, geo.y(a) + ((b - a) * geo.rowH) / 2);
+        });
+        ctx.save();
+        ctx.translate(CMP_GUTTER, 0);
+        paintSpikes(ctx, p.buckets, start0[i], start0[i] + dur * k, (w - CMP_GUTTER - 8) * k, geo);
+        ctx.restore();
+      });
+      if (k < 1) cmpAnim = requestAnimationFrame(step);
+      else panes.forEach((p, i) => setTimeout(() => p.v.classList.add("in"), reduceMotion ? 0 : 120 + i * 60));
+    };
+    cmpAnim = requestAnimationFrame(step);
+    $("cmpClose").focus();
+  }
+
+  function closeCompare() {
+    if (cmp.hidden) return;
+    cmp.classList.remove("open");
+    setTimeout(() => { cmp.hidden = true; }, reduceMotion ? 0 : 320);
+    paused = false;
+    if (online) setLive(true, "Live");
+    $("compareBtn").focus();
+  }
+
+  function compare() {
+    if (!online || $("compareBtn").disabled) return;
+    const d = Number(slider.value);
+    enqueue(async () => openCompare(await api("/compare", { distress: d / 10 }), d));
+  }
+
+  $("send").addEventListener("click", send);
+  $("compareBtn").addEventListener("click", compare);
+  $("cmpClose").addEventListener("click", closeCompare);
+  $("coupling").addEventListener("click", toggleCoupling);
+  $("record").addEventListener("click", () => record(slider.value));
+  $("skip").addEventListener("click", () => record(null));
+
+  document.addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "Escape") return closeCompare();
+    if (/^[0-9]$/.test(e.key)) { slider.value = e.key; $("dval").textContent = e.key; return; }
+    const k = e.key.toLowerCase();
+    if (k === "enter" && !(document.activeElement instanceof HTMLButtonElement)) { e.preventDefault(); send(); }
+    else if (k === "c") compare();
+    else if (k === "l") toggleCoupling();
+    else if (k === "r") record(slider.value);
+    else if (k === "s") record(null);
+  });
+
+  new ResizeObserver(() => { if (Object.keys(ranges).length) layoutLabels(); }).observe(raster);
+
+  connect().then(() => { requestAnimationFrame(frame); pump(); });
+})();
+</script>
+</body>
+</html>

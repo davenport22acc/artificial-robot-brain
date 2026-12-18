@@ -104,6 +104,22 @@ def test_service_contract(tmp_path, monkeypatch):
         assert client.get("/state").json()["episodes"] == 1
 
 
+def test_dashboard_reads_the_live_windows(tmp_path, monkeypatch):
+    monkeypatch.delenv("BRAIN_TOKEN", raising=False)
+    monkeypatch.setenv("DEMO_NO_AUTH", "1")
+    monkeypatch.setenv("BRAIN_PATH", str(tmp_path / "live.npz"))
+    monkeypatch.delenv("BRAIN_CALIBRATION", raising=False)
+    with TestClient(create_app()) as client:
+        assert client.get("/layout").json()["actions"]["listen"] == [240, 260]
+        choice = client.post("/observe", json={"distress": 0.8}).json()
+        windows = client.get("/activity").json()["windows"]
+        assert any(w["kind"] == "decision" and w["duration_ms"] == 400 for w in windows)
+        assert client.post("/outcome", json={"decision_id": choice["decision_id"], "after": 0.2}).status_code == 200
+        runs = client.post("/compare", json={"distress": 0.8}).json()
+        assert runs["uncoupled"]["window"]["duration_ms"] == 400
+        assert runs["coupled"]["window"]["n"]
+
+
 def test_opponent_context_isolates_credit_and_keeps_action_weights():
     for cue, inactive in [(0, slice(0, 20)), (1, slice(20, 40))]:
         b = AdaptiveBrain()

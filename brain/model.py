@@ -20,6 +20,7 @@ class SpikingCore:
         self.last_action = None
         self.eligibility = None
         self.rates = {}
+        self.last_window = None
 
     def drive(self, distress, modulation):
         drive = np.full(N, 4.2)
@@ -53,6 +54,7 @@ class SpikingCore:
                 for key in self.cells.trace_fields:
                     trace[key][t] = getattr(self.cells, key)
         self.ms += duration
+        self.last_window = (self.ms - duration, spikes)
         self.rates = {
             k: round(float(spikes[:, group].mean() * 1000), 3)
             for k, group in (POPULATIONS | ACTIONS).items()

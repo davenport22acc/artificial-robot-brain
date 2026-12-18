@@ -282,6 +282,16 @@ Authenticate requests with `Authorization: Bearer <BRAIN_TOKEN>`. The [HTTP cont
 | `POST /outcome` | Send `{"decision_id":"<id>","after":0.3}` following a second measurement. Returns both errors, reward, modulation and synaptic change. Send `null` for the value of `after` if no measurement is available. |
 | `GET /state` | Read rates, energy, fatigue, coupling, pending ID and model version. V3 also returns mean reserve, minimum reserve and depleted cell count under `metabolism`. |
 | `POST /coupling` | Send `{"value":0}` to disable coupling or a value up to 1 to restore it between decisions. |
+| `GET /activity?after_ms=` | Spike windows since that simulated time, for the live screen. |
+| `POST /compare` | Run the same distress with coupling at 0 and at 1. Does not change the robot. |
+
+The [demo screen](web/index.html) is served at `/`. For a local demo without a token:
+
+```powershell
+$env:DEMO_NO_AUTH = "1"
+Remove-Item Env:BRAIN_TOKEN -ErrorAction SilentlyContinue
+.\.venv\Scripts\python -m uvicorn brain.service:create_app --factory --host 127.0.0.1 --port 8010
+```
 
 Only one decision can be outstanding. A stale ID or duplicate outcome returns 409. The service saves weights, random generator state, membrane and synaptic variables, pending credit, resources and the latest 256 structured episodes locally after each write and on clean shutdown. The history is an episode log. Learning uses recent spikes and remeasurement, without replaying the log.
 

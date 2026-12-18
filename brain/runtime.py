@@ -2,6 +2,8 @@
 
 import json
 import os
+from collections import deque
+from copy import deepcopy
 from pathlib import Path
 from threading import Event, Lock, Thread
 
@@ -101,6 +103,7 @@ class Runtime:
         self.stopping = Event()
         self.thread = Thread(target=self._clock, daemon=True)
         self.brain = load(path) if self.path.exists() else AdaptiveBrain()
+        self.windows = deque(maxlen=80)
         if calibration:
             if self.path.exists():
                 raise ValueError(
@@ -112,6 +115,21 @@ class Runtime:
         while not self.stopping.wait(0.05):
             with self.lock:
                 self.brain.idle(50)
+                self._keep("idle")
+
+    def _keep(self, kind):
+        start, spikes = self.brain.last_window
+        t, n = np.nonzero(spikes)
+        self.windows.append(
+            {
+                "kind": kind,
+                "start_ms": int(start),
+                "duration_ms": len(spikes),
+                "t": t.tolist(),
+                "n": n.tolist(),
+                "rates_hz": self.brain.rates,
+            }
+        )
 
     def __enter__(self):
         self.thread.start()
@@ -129,8 +147,12 @@ class Runtime:
                 return self.brain.state()
             if operation == "observe":
                 result, _ = self.brain.observe(**args)
+                self._keep("decision")
             elif operation == "outcome":
+                before = self.brain.ms
                 result = self.brain.outcome(**args)
+                if self.brain.ms != before:
+                    self._keep("outcome")
             elif operation == "coupling":
                 self.brain.set_coupling(**args)
                 result = self.brain.state()
@@ -138,3 +160,35 @@ class Runtime:
                 raise ValueError("Unknown operation")
             save(self.brain, self.path)
             return result
+
+    def activity(self, after_ms):
+        with self.lock:
+            return {
+                "simulated_ms": self.brain.ms,
+                "state": self.brain.state(),
+                "windows": [w for w in self.windows if w["start_ms"] >= after_ms],
+            }
+
+    def compare(self, distress):
+        """Same state and noise, with the social-to-affect wire off and fully on."""
+        with self.lock:
+            if self.brain.pending:
+                raise ValueError("Remeasure or skip the pending decision first")
+            runs = {}
+            for name, coupling in (("uncoupled", 0.0), ("coupled", 1.0)):
+                twin = deepcopy(self.brain)
+                twin.set_coupling(coupling)
+                state, _ = twin.observe(distress)
+                start, spikes = twin.last_window
+                t, n = np.nonzero(spikes)
+                runs[name] = {
+                    "action": state["action"],
+                    "rates_hz": state["rates_hz"],
+                    "window": {
+                        "start_ms": int(start),
+                        "duration_ms": len(spikes),
+                        "t": t.tolist(),
+                        "n": n.tolist(),
+                    },
+                }
+            return runs
