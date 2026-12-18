@@ -50,9 +50,15 @@ On the dongle machine, in OpenBCI GUI:
 
 ## The run
 
-Follow the **You** line on http://127.0.0.1:8765/demo.html. It changes with each beat. **Say this** is the line the voice reads to the room.
+The stage page explains itself to the room. These steps are for the operator only.
 
-Keys: `0`–`9` set the number, `Enter` sends it, `R` records the new number, `S` skips learning, `C` compares coupling, `L` toggles coupling, `Esc` closes the comparison. Compare is refused while a second number is still outstanding.
+Keys: `0`–`9` set the feeling, `Enter` shows it, `R` records the second feeling, `S` skips learning, `C` compares coupling, `L` toggles coupling, `Esc` closes the comparison. Compare is refused while a second feeling is still outstanding.
+
+1. Headset. Wearer sits still. Ear clips on the earlobes. Every channel says Not Railed. OpenBCI stays on the other screen.
+2. Feeling. Wearer says a number, usually 8. Press that key, then Enter. The social rows thicken, then a response appears.
+3. Response. Let the room read the sentence. Do not add that the robot feels the emotion or that the headset was decoded. If recharge wins while the battery is high, the vote was close.
+4. Change. Wearer says the number now. Set it and press R. A lower number makes the error fall and strengthens the pathway that just fired. S skips learning.
+5. Coupling. Press C. Same feeling, wire off and wire on. Esc returns to the live rows.
 
 ## Between audiences
 

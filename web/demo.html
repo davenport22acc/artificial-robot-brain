@@ -49,7 +49,7 @@ header, .beats, footer {
 header { padding-top: max(12px, env(safe-area-inset-top)); }
 .brand { margin-right: auto; }
 .brand h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
-.brand a { color: var(--muted); font-size: 13px; }
+.brand p { color: var(--muted); font-size: 14px; }
 .live { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
 .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .live.on i { background: var(--signal); }
@@ -64,9 +64,6 @@ header { padding-top: max(12px, env(safe-area-inset-top)); }
 .cue { padding: 14px 24px 12px; display: grid; gap: 12px; }
 .cue span { display: block; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
 .cue h2 { font-size: 40px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; max-width: 980px; }
-.you { max-width: 820px; font-size: 17px; }
-.checks { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 10px; color: var(--muted); font-size: 14px; }
-.checks label { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; }
 main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; min-height: 0; }
 .stage { position: relative; display: grid; grid-template-columns: 108px minmax(0, 1fr); min-height: 320px; padding: 0 16px 0 20px; }
 .labels { position: relative; }
@@ -102,7 +99,7 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
   .cue h2 { font-size: 28px; }
   main { grid-template-columns: 1fr; overflow: auto; }
   aside { border-left: 0; border-top: 1px solid var(--line); }
-  .keys, .brand a { display: none; }
+  .brand p { display: none; }
   .cmp-grid { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -112,7 +109,7 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
 <header>
   <div class="brand">
     <h1>Artificial robot brain</h1>
-    <a href="/">Lab view</a>
+    <p>A reported feeling enters 300 artificial neurons.</p>
   </div>
   <span class="live" id="live"><i></i><span>Connecting</span></span>
   <button class="switch" id="coupling" role="switch" aria-checked="true" aria-label="Empathy coupling">
@@ -120,26 +117,15 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
     <span>Coupling <b id="lambda">0.65</b></span>
   </button>
 </header>
-<nav class="beats" aria-label="Demo beats">
-  <button type="button" data-beat="0">1 Headset</button>
-  <button type="button" data-beat="1">2 Number</button>
-  <button type="button" data-beat="2">3 Reply</button>
-  <button type="button" data-beat="3">4 Again</button>
+<nav class="beats" aria-label="What is happening">
+  <button type="button" data-beat="0">1 The headset</button>
+  <button type="button" data-beat="1">2 The feeling</button>
+  <button type="button" data-beat="2">3 The response</button>
+  <button type="button" data-beat="3">4 The change</button>
 </nav>
 <section class="cue" aria-live="polite">
-  <div>
-    <span>Say this</span>
-    <h2 id="say"></h2>
-  </div>
-  <div>
-    <span>You</span>
-    <p class="you" id="you"></p>
-  </div>
-  <div class="checks" id="checks">
-    <label><input type="checkbox" id="c1"> Ear clips on the earlobes</label>
-    <label><input type="checkbox" id="c2"> Channels say Not Railed</label>
-    <label><input type="checkbox" id="c3"> Wearer sitting still</label>
-  </div>
+  <span id="cueLabel">The headset</span>
+  <h2 id="say"></h2>
 </section>
 <main>
   <section class="stage" aria-label="Live neurons">
@@ -170,44 +156,38 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
   </section>
   <aside>
     <div>
-      <h3>Chosen action</h3>
+      <h3>The neurons chose</h3>
       <div class="action wait" id="action">Waiting</div>
     </div>
     <div>
-      <h3>Battery</h3>
+      <h3>Robot battery</h3>
       <div class="row"><span>Charge</span><div class="meter"><i id="energyFill"></i></div><b id="energy">–</b></div>
     </div>
-    <p class="result" id="result">Send a number to open a decision.</p>
+    <p class="result" id="result">Waiting for how the person feels.</p>
   </aside>
 </main>
 <footer>
-  <label class="num" for="distress"><span>Number</span> <b id="dval">8</b><span>/ 10</span></label>
+  <label class="num" for="distress"><span>Feeling</span> <b id="dval">8</b><span>/ 10</span></label>
   <input type="range" id="distress" min="0" max="10" step="1" value="8">
-  <button class="primary" id="send" type="button">Send number</button>
-  <button id="record" type="button" disabled>Record now</button>
-  <button id="skip" type="button" disabled>Skip</button>
-  <button id="compareBtn" type="button">Compare</button>
-  <p class="keys">Enter send · R record · S skip · C compare · Esc close</p>
+  <button class="primary" id="send" type="button">Show this feeling</button>
+  <button id="record" type="button" disabled>Feeling now</button>
+  <button id="skip" type="button" disabled>No second report</button>
+  <button id="compareBtn" type="button">Coupling off and on</button>
 </footer>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
+  const LABELS = ["The headset", "The feeling", "The response", "The change"];
   const LINES = [
-    "This is a live recording from the headset. The artificial brain does not read emotion from the scalp.",
-    "Say a number from zero to ten.",
-    "Read the reply once the action appears.",
-    "What number is it now?",
+    "A person is wearing an EEG headset. These rows are not that recording. They are an artificial brain of 300 neurons.",
+    "The person reports how they feel, from 0 to 10. That number is the only feeling this brain receives.",
+    "The neurons are choosing a response.",
+    "The person reports how they feel now. The brain compares the two reports.",
   ];
-  const YOU = [
-    "Wearer sits still. Tick the three checks. Point at the OpenBCI window, then at these rows. They are different signals.",
-    "Wearer says a number from 0 to 10. Press that key, then Enter. Watch the social rows thicken, then read the action that wins.",
-    "Voice reads the sentence once and stops. Do not add that the robot feels it, or that the headset was read. If recharge wins while the battery is still high, the vote was close. Read the sentence anyway.",
-    "Wearer says the number now. Set it and press R. Press S if they skip. A lower number makes the error fall and strengthens the pathway that just fired.",
-  ];
-  const GUIDANCE = {
-    listen: "Reflect what you heard in one sentence, then leave room.",
-    offer_help: "Acknowledge what they shared, and ask whether they want a suggestion.",
-    recharge: "Keep it brief. The robot is taking a short pause.",
+  const MEANING = {
+    listen: "The neurons voted to listen. Listening costs the robot nothing.",
+    offer_help: "The neurons voted to offer help. Helping spends a little of the robot’s battery.",
+    recharge: "The neurons voted to pause and recover battery. The person’s feeling and the robot’s own needs were close.",
   };
   const NAME = { listen: "Listen", offer_help: "Offer help", recharge: "Recharge" };
   const COLOR = { listen: "#f1f3f5", offer_help: "#4fd1c5", recharge: "#f2cc6b" };
@@ -299,21 +279,20 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
     });
   }
 
-  let beat = 0, replyLine = LINES[2], held = false;
+  let beat = 0, held = false;
   const beatButtons = [...document.querySelectorAll(".beats button")];
   function showBeat(n, force) {
     beat = n;
     beatButtons.forEach((b, i) => b.setAttribute("aria-current", i === n ? "step" : "false"));
-    $("checks").hidden = n !== 0;
     if (held && !force) return;
     held = false;
-    $("say").textContent = n === 2 ? replyLine : LINES[n];
-    $("you").textContent = YOU[n];
+    $("cueLabel").textContent = LABELS[n];
+    $("say").textContent = LINES[n];
   }
-  function speak(say, you) {
+  function speak(say, label) {
     held = true;
+    if (label) $("cueLabel").textContent = label;
     $("say").textContent = say;
-    $("you").textContent = you;
   }
   beatButtons.forEach((b) => b.addEventListener("click", () => showBeat(Number(b.dataset.beat), true)));
 
@@ -369,19 +348,23 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
       a.textContent = NAME[d.action];
       a.className = "action";
       a.style.color = COLOR[d.action];
-      replyLine = GUIDANCE[d.action];
-      $("result").textContent = "Ask what number it is now, then record it.";
-      showBeat(2);
+      $("result").textContent = "Waiting for how they feel now.";
+      speak(MEANING[d.action], "The response");
+      beat = 2;
+      beatButtons.forEach((b, i) => b.setAttribute("aria-current", i === 2 ? "step" : "false"));
     }
     if (w.kind === "outcome" && awaitingOutcome) {
       const event = awaitingOutcome; awaitingOutcome = null;
       const reward = event.reward, change = event.weight_change;
       const fell = reward >= 0;
       const line = change === 0
-        ? "The error changed, and the learning gate stayed closed."
-        : (fell ? "The error fell by " : "The error rose by ") + Math.abs(reward).toFixed(3) + ". Wiring " + (change >= 0 ? "+" : "−") + Math.abs(change).toFixed(2) + ".";
+        ? "The error changed, and this time the learning gate stayed closed."
+        : (fell
+          ? "The feeling eased, so the robot’s error fell by "
+          : "The feeling rose, so the robot’s error rose by ")
+          + Math.abs(reward).toFixed(3) + ". The pathway that just fired changed by " + (change >= 0 ? "+" : "−") + Math.abs(change).toFixed(2) + ".";
       $("result").textContent = line;
-      speak(line, "Point at this result. A positive wiring change means that pathway got stronger. It is not an emotion. Press C to compare coupling off and on.");
+      speak(line, "The change");
     }
   }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -438,8 +421,8 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
     enqueue(async () => {
       const event = await api("/outcome", { decision_id: id, after: shown === null ? null : shown / 10 });
       if (shown === null) {
-        $("result").textContent = "Skipped. The wiring stayed as it was.";
-        speak("Skipped. The wiring stayed as it was.", "Nothing was learned. Press C to compare coupling, or send another number.");
+        $("result").textContent = "No second report. Nothing was learned.";
+        speak("No second report arrived, so the connections stay as they were.", "The change");
       } else awaitingOutcome = event;
     });
   }
@@ -468,10 +451,10 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
       verdict.querySelector("b").style.color = COLOR[run.action];
       verdict.querySelector("span").textContent = "Affect " + run.rates_hz.affect.toFixed(1) + " Hz";
     });
-    const previous = { say: $("say").textContent, you: $("you").textContent, held };
-    speak("Same number. Coupling off leaves their distress out of the robot’s error. Coupling on includes it.", "Look at the affect rate. Coupling on should be higher. The chosen action can still match. Esc closes this.");
+    const previous = { say: $("say").textContent, label: $("cueLabel").textContent, held };
+    speak("Same feeling, twice. On the left it stays outside the robot. On the right, coupling adds it to the robot’s own error.", "Coupling");
     cmp.dataset.say = previous.say;
-    cmp.dataset.you = previous.you;
+    cmp.dataset.label = previous.label;
     cmp.dataset.held = previous.held ? "1" : "0";
     $("cmpClose").focus();
   }
@@ -481,7 +464,7 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
     if (online) setLive(true, "Live");
     held = cmp.dataset.held === "1";
     $("say").textContent = cmp.dataset.say;
-    $("you").textContent = cmp.dataset.you;
+    $("cueLabel").textContent = cmp.dataset.label;
   }
   function compare() {
     if (!online || $("compareBtn").disabled) return;
