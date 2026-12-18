@@ -2,16 +2,20 @@
 
 A research project to build a biologically inspired robot brain that develops empathy through experience. Mazed provides the conversational interface. Artificial neurons determine the robot's internal dynamics, action selection, and learning.
 
-This README describes the proposed architecture and first prototype.
+**Working prototype.** Run the circuit locally with synthetic cues or connect the [Mazed Percept-1 agent](mazed/agent.py) to LiveKit. The agent asks for a spoken distress rating and feedback. The simulation runs in response to events. EEG acquisition, Meta UBM, continuous real-time operation and physical actuators remain research goals.
+
+[Run it locally](#4-run-the-prototype) · [Voice setup](#mazed-percept-1) · [Neural circuit](brain/circuits.py)
 
 ## 1. Artificial brain architecture
 
-The initial design uses approximately 300 simulated spiking neurons, organized into seven interconnected populations.
+![Circuit diagram of the 300 simulated spiking neurons and feedback loop](docs/architecture.svg)
+
+The circuit contains 240 excitatory and 60 inhibitory cells. The seven populations describe engineering roles. Their sizes and connections are design choices awaiting experimental calibration.
 
 | Neural population | Function |
 | --- | --- |
-| Interoception | Monitors the robot's own energy, physical integrity, and internal needs. |
-| Social perception | Receives information about the person's emotional state. |
+| Interoception | Encodes the simulated energy deficit. |
+| Social perception | Receives the person's explicit distress rating. |
 | Affective processing | Processes both the robot's own distress and distress originating from another person. |
 | Regulation | Inhibits excessive activity and restores internal equilibrium. |
 | Memory | Retains associations between experiences, actions, and outcomes. |
@@ -24,19 +28,13 @@ The software prototype uses Izhikevich spiking neurons with excitatory and inhib
 
 The central hypothesis is **homeostatic coupling**. When the robot detects that a person is distressed, part of its own neural regulation circuit becomes active. Helping the person recover becomes one of the ways the robot can restore its own equilibrium.
 
-```mermaid
-flowchart TD
-    human[Human distress] --> social[Social perception]
-    robot[Robot's needs] --> self[Interoception]
-    social --> affect[Affective processing]
-    self --> affect
-    affect --> regulation[Regulation and memory]
-    regulation --> action[Action selection]
-    action --> mazed[Mazed]
-    mazed --> feedback[Human response]
-    feedback --> learning[Synaptic learning]
-    learning --> action
-```
+The [simulator](brain/model.py) integrates each neuron at 1 ms intervals. Each observation drives 400 ms of activity. The highest mean firing rate among affordable action groups wins. Helping costs four percentage points of battery capacity, listening is free and recharging restores up to 15 points.
+
+![Paired spike rasters for the same synthetic social input with coupling disabled and enabled](experiments/spikes.svg)
+
+In this example (seed 7), social neurons fire at 48.8 Hz in both runs. Turning on the connection to shared affect raises its mean rate from 13.7 to 32.5 Hz. The leading action changes from listening to offering help. This checks a deliberately wired bias toward helping. It does not establish that empathy emerged through training.
+
+The simulator marks connections from memory cells that fired shortly before spikes in the chosen action group. Explicit feedback drives 120 ms of modulatory activity. Reward sign, modulatory firing and the timing trace jointly determine each update. Existing excitatory memory-to-action weights stay within 0.1–4.0. Other projections are fixed.
 
 The robot's overall drive can be represented as
 
@@ -93,46 +91,50 @@ For the simulated brain, capture each neuron's spikes and membrane potential, po
 
 Report effect sizes, uncertainty, trial counts, rejected trials, and held-out prediction errors for each comparison. Matching an EEG feature constrains a candidate neural mechanism; additional circuit interventions and behavioral evidence are needed to investigate its role in empathy.
 
-## 4. Proposed code structure
+## 4. Run the prototype
 
-```text
-artificial-robot-brain/
-├── brain/
-│   ├── neurons.py
-│   ├── synapses.py
-│   ├── circuits.py
-│   ├── plasticity.py
-│   └── homeostasis.py
-├── sensors/
-│   ├── eeg.py
-│   └── body.py
-├── experiments/
-│   ├── calibration.py
-│   └── empathy.py
-├── mazed/
-│   └── api.py
-└── main.py
+Use Python 3.11–3.13. These PowerShell commands run a synthetic experiment without any keys.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python -m experiments.empathy
+.\.venv\Scripts\python -m pytest -q
 ```
 
-Mazed will call three proposed endpoints on the brain service.
+[The experiment](experiments/empathy.py) compares seeds 0–9 with neutral and high inputs at both coupling settings. It also writes a separate three-second simulated recording to `data/simulated.npz` with spikes, post-reset voltages, excitatory and inhibitory currents, cue markers and a population proxy in arbitrary units. The proxy averages net synaptic current over excitatory cells. Timestamps are simulated milliseconds. Regenerate the figure with `python -m experiments.raster` in the environment.
+
+### Mazed Percept-1
+
+[Percept-1 for LiveKit](https://percept.mazed.ai/) runs the English voice conversation. Its two function tools call Python in the worker process. The offline voice test exercises the pinned plugin's schema and dispatch code. A live call requires beta access and a reachable LiveKit project.
+
+1. Install the optional voice dependencies with `.\.venv\Scripts\python -m pip install -r requirements-voice.txt`. Rerun the tests to include the plugin test.
+2. Set `MAZED_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` locally in the environment or an ignored `.env.local` file. Keep credentials and participant data out of Git.
+3. Run `.\.venv\Scripts\python -m mazed.agent dev`. Dispatch the named agent `robot-brain` to a new single-speaker room in LiveKit. Use a room with microphone only and obtain consent before sharing audio with these services.
+4. Try an explicit rating such as “nine out of ten”. Percept calls `observe(9)`, which normalizes the rating to 0.9 and returns an action, guidance and a decision ID. Say whether the reply helped. The agent calls `feedback` with that ID and a reward of −1, 0 or +1. Voice tool use follows model instructions and needs verification in a live room.
+
+Each job has its own brain. Feedback saves learned weights in `data/jobs/<job-id>.npy`. New jobs start fresh to avoid transferring learning between participants. To resume a known checkpoint locally, pass its path to `brain.controller.Controller`. Only the latest decision accepts feedback, once. A new observation replaces any unrated decision.
+
+### Optional local HTTP API
+
+Use the [FastAPI adapter](mazed/api.py) for a single local robot with one worker. This instance uses its own `data/http.npy` checkpoint and is independent of the voice worker.
+
+```powershell
+$env:BRAIN_TOKEN = .\.venv\Scripts\python -c "import secrets; print(secrets.token_urlsafe())"
+.\.venv\Scripts\python -m uvicorn mazed.api:create_app --factory --host 127.0.0.1
+```
+
+Use a bearer token in the Authorization header. Interactive API documentation is available at `http://127.0.0.1:8000/docs`.
 
 | Endpoint | Function |
 | --- | --- |
-| `POST /observe` | Introduces information from the conversation into the sensory neurons and returns the selected action. |
-| `GET /state` | Reads neural activity and the current internal state. |
-| `POST /feedback` | Delivers feedback associated with a previous action to the learning circuit. |
+| `POST /observe` | Send `{"distress": 0.9}` on a 0–1 scale. Returns the decision ID, action, guidance and firing rates. |
+| `GET /state` | Read the most recent simulation window, energy and pending feedback status. |
+| `POST /feedback` | Send `{"decision_id": "<returned ID>", "reward": 1}`. Rewards range from −1 to +1. |
 
-Mazed supports API actions during conversations. The exact action configuration will be verified during integration. [Mazed](https://www.mazed.ai/) · [Mazed documentation](https://www.mazed.ai/docs)
+## 5. Research experiments
 
-## 5. First prototype
-
-Build and demonstrate a brain that
-
-- Generates its own neural activity continuously.
-- Changes its internal state when a person expresses distress.
-- Selects a response that Mazed delivers.
-- Learns from the outcome and retains the changed synaptic weights.
-- Produces neural activity that can be recorded alongside human EEG.
+The paired simulation above is the first wiring check. The following experiments are planned.
 
 ### Experiment A: Does the artificial brain develop functional empathy?
 
