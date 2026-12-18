@@ -2,7 +2,7 @@
 
 A research project testing whether a robot can learn to respond to someone else's distress. The spiking circuit chooses an action. A separate application can use Mazed to express it.
 
-The **v4 adaptive circuit** simulates 300 cells with branching dendrites, voltage-gated ion channels, delayed axons and local ATP production and use. Public EEG constrains two synaptic decay parameters. The behavior experiments supply a simulated distress score directly. They do not decode feelings from EEG.
+The **v4 adaptive circuit** simulates 300 cells with branching dendrites, voltage-gated ion channels, delayed axons and local ATP production and use. The base calibration uses public EEG to set two synaptic decay parameters. The optional [eight-channel EEG adapter](docs/public-adapter.md) also trains connections between simulated neurons. The behavior experiments supply a simulated distress score directly. They do not decode feelings from EEG.
 
 **Can it feel?** We can measure a change in the robot's internal state, how long it lasts and whether interfering with it changes a choice. Even a positive result on all three tests would leave subjective experience unresolved. In v4, interrupting the social pathway changed **0 of 20** trained high-distress choices. See [the intervention results](#does-the-internal-state-guide-behavior).
 
@@ -67,7 +67,7 @@ flowchart LR
     E[Energy and fatigue] --> B[Body · 40]
     D[Reported distress] --> S[Social · 40]
     B --> A[Shared affect · 60]
-    S -->|coupling| A
+    S -->|coupling and trainable synapses| A
     A --> R[Regulation · 30]
     R -->|inhibition| A
     A --> M[Memory · 50]
@@ -79,6 +79,9 @@ flowchart LR
     E --> H
     H --> N[Modulation · 20]
     N -->|gate learning| M
+    P[Eight public EEG channels] --> V[Frozen UBM Tiny]
+    V --> W[Learned band fractions]
+    W -->|24 pulse trains| S
     U[UBM and EEG calibration] -.->|synaptic decay factors| A
 ```
 
@@ -210,9 +213,13 @@ We will tune circuit parameters on one set of recordings and test the resulting 
 
 We use [Meta's Universal Brain Model Tiny](https://huggingface.co/facebook/universal-brain-tiny) as a frozen EEG encoder. Our training changes the input projection, and a separate calibration changes the simulated synaptic currents. The action learner receives no EEG-derived emotion label.
 
+### Train the eight-channel EEG adapter
+
+[Run the complete experiment](docs/public-adapter.md) from verified public recordings through UBM, spiking neurons, a robot decision and a simulated outcome. The adapter learns 579 coefficients. A second learning rule uses the spikes and open/closed labels to change **570 existing synapses**. The resulting spike rates classified eye state with **73.8% accuracy** across 42 held-out windows repeated with three noise seeds. A simple posterior alpha threshold scored **78.6%**. The three held-out participants varied considerably. This is a sensory learning test. The robot still needs a separate distress rating.
+
 ### Train the EEG projection and calibrate the circuit
 
-1. **Public data.** [EEG Motor Movement/Imagery Dataset v1.0.0](https://physionet.org/content/eegmmidb/1.0.0/) by Schalk et al., BCI2000, PhysioNet, DOI 10.13026/C28G6P, ODC-By 1.0. The script downloads only R01 and R02 for subjects 001–012. Subjects 001–009 supply 126 non-overlapping eight-second windows. Subjects 010–012 supply 42 held-out windows. Eyes-open and eyes-closed baselines provide variation in rhythms. Their condition labels are unused.
+1. **Public data.** [EEG Motor Movement/Imagery Dataset v1.0.0](https://physionet.org/content/eegmmidb/1.0.0/) by Schalk et al., BCI2000, PhysioNet, DOI 10.13026/C28G6P, ODC-By 1.0. The script downloads only R01 and R02 for subjects 001–012. Subjects 001–009 supply 126 non-overlapping eight-second windows. Subjects 010–012 supply 42 held-out windows. Eyes-open and eyes-closed baselines provide variation in rhythms. This P7 calibration ignores the condition labels.
 2. **Representation.** [The encoder wrapper](eeg/train.py) uses one matching electrode in both stages, P7 by default. It converts microvolts to volts, supplies standard electrode coordinates, calls Meta's EEG processor and averages the 192-dimensional tokens within each window. [Encoder source](https://github.com/facebookresearch/universal-brain/tree/8bb91c7dfe6336eb3839436aee4568d4b9bad0ed) and [checkpoint](https://huggingface.co/facebook/universal-brain-tiny/tree/ac2d45b0aa5da5dd93c96b5ae90b2204d1b9a769) are pinned.
 3. **Training target.** A Hann-windowed spectrum of the same signal supplies relative power in 4–8, 8–13 and 13–30 Hz bands, divided by total 4–30 Hz power. [Ridge regression](eeg/projection.py) learns 192 input weights plus an intercept for each band. This measures how well UBM features retain spectral information. Direct spectral estimation is already available from the EEG.
 4. **Circuit calibration.** [Simulate nine pairs of current decay factors](eeg/calibrate.py) on seeds 2 and 7. After a one-second warm-up, compute the same band fractions from eight seconds of average net synaptic current over excitatory cells. For each training prediction, weight the pairs by a softmax of negative mean squared spectral distance divided by 0.005. Average the interpolated factors and apply them to all 300 neurons. An optional new pooled embedding can select per-window factors through `configure`. The service uses a fixed profile.

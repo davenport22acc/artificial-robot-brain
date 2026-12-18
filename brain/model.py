@@ -29,9 +29,17 @@ class SpikingCore:
         drive[POPULATIONS["modulation"]] += 20 * modulation
         return drive
 
-    def simulate(self, duration, distress=0.0, modulation=0.0, record=False):
+    def simulate(
+        self, duration, distress=0.0, modulation=0.0, record=False, *, stimulus=None
+    ):
         if duration < 1 or not 0 <= distress <= 1 or not 0 <= modulation <= 1:
             raise ValueError("Invalid simulation window or input")
+        if stimulus is not None and (
+            stimulus.shape != (duration, N) or not np.isfinite(stimulus).all()
+        ):
+            raise ValueError(
+                "Expected finite per-tick stimulus currents for each neuron"
+            )
         drive = self.drive(distress, modulation)
         spikes = np.empty((duration, N), dtype=bool)
         trace = {}
@@ -56,7 +64,10 @@ class SpikingCore:
             elif record:
                 trace["exc"][t] = self.cells.exc
                 trace["inh"][t] = self.cells.inh
-            spikes[t] = self.cells.step(drive + self.rng.normal(0, 2, N), self.weights)
+            current = drive + self.rng.normal(0, 2, N)
+            if stimulus is not None:
+                current += stimulus[t]
+            spikes[t] = self.cells.step(current, self.weights)
             self.memory_events[t] = getattr(self.cells, "release", spikes[t])[MEMORY]
             if record and not proxy_only:
                 for key in self.cells.trace_fields:

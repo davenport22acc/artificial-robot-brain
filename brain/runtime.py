@@ -107,12 +107,20 @@ def load(path):
 class Runtime:
     """One writer per checkpoint. The clock adds idle windows between calls."""
 
-    def __init__(self, path, calibration=None):
+    def __init__(self, path, calibration=None, *, replay=None):
         self.path = Path(path)
         self.lock = Lock()
         self.stopping = Event()
         self.thread = Thread(target=self._clock, daemon=True)
-        self.brain = load(path) if self.path.exists() else AdaptiveBrain()
+        self.replay = replay
+        if replay is not None:
+            if self.path.exists() or calibration:
+                raise ValueError(
+                    "Public replay needs a fresh output path and no extra calibration"
+                )
+            self.brain = replay.brain
+        else:
+            self.brain = load(path) if self.path.exists() else AdaptiveBrain()
         self.windows = deque(maxlen=80)
         if calibration:
             if self.path.exists():
@@ -156,7 +164,15 @@ class Runtime:
             if operation == "state":
                 return self.brain.state()
             if operation == "observe":
+                if self.replay is not None:
+                    if not 0 <= args["distress"] <= 1:
+                        raise ValueError("Distress must be in [0, 1]")
+                    report = self.replay.present()
+                    self._keep("public_eeg")
                 result, _ = self.brain.observe(**args)
+                if self.replay is not None:
+                    self.brain.pending["public_eeg"] = report
+                    result["public_eeg"] = report
                 self._keep("decision")
             elif operation == "outcome":
                 before = self.brain.ms
@@ -185,6 +201,8 @@ class Runtime:
                     "reward": last.get("reward"),
                     "weight_change": last.get("weight_change"),
                 }
+                if "public_eeg" in last:
+                    turn["public_eeg"] = last["public_eeg"]
             return {
                 "turn": turn,
                 "simulated_ms": self.brain.ms,

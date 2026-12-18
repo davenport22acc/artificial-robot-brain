@@ -48,9 +48,17 @@ def create_app():
         raise RuntimeError(
             "Set BRAIN_TOKEN first, or DEMO_NO_AUTH=1 for a demo bound to 127.0.0.1."
         )
+    replay = None
+    if os.environ.get("BRAIN_PUBLIC_REPLAY") == "1":
+        from eeg.replay import PublicReplay
+
+        if not os.environ.get("BRAIN_PATH"):
+            raise ValueError("Choose a fresh BRAIN_PATH for public replay")
+        replay = PublicReplay()
     runtime = Runtime(
         os.environ.get("BRAIN_PATH", "data/public-v4/robot.npz"),
         os.environ.get("BRAIN_CALIBRATION"),
+        replay=replay,
     )
 
     @asynccontextmanager

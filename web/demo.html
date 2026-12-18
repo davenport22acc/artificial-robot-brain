@@ -163,6 +163,7 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
       <h3>Robot battery</h3>
       <div class="row"><span>Charge</span><div class="meter"><i id="energyFill"></i></div><b id="energy">–</b></div>
     </div>
+    <div id="publicEeg" hidden><h3>Public EEG replay</h3><span id="eyeState"></span></div>
     <p class="result" id="result">Waiting for how the person feels.</p>
   </aside>
 </main>
@@ -179,10 +180,10 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
   const $ = (id) => document.getElementById(id);
   const LABELS = ["The headset", "The feeling", "The response", "The change"];
   const LINES = [
-    "A person is wearing an EEG headset. These rows are not that recording. They are an artificial brain of 300 neurons.",
-    "The person reports how they feel, from 0 to 10. That number is the only feeling this brain receives.",
+    "These rows show 300 simulated neurons. In public replay mode, recorded EEG provides input before each decision.",
+    "The brain uses a separate distress rating from 0 to 10. EEG does not provide that rating.",
     "The neurons are choosing a response.",
-    "The person reports how they feel now. The brain compares the two reports.",
+    "The brain compares the first and second ratings.",
   ];
   const MEANING = {
     listen: "The neurons voted to listen. Listening costs the robot nothing.",
@@ -348,6 +349,12 @@ footer input { flex: 0 1 240px; accent-color: var(--content); min-height: 40px; 
     const key = turn.decision_id + "/" + turn.pending;
     if (key === shownTurn) return;
     shownTurn = key;
+    const eeg = turn.public_eeg;
+    $("publicEeg").hidden = !eeg;
+    if (eeg) {
+      $("eyeState").textContent = "S" + eeg.subject + " · " + eeg.second + " s · eyes "
+        + (eeg.run === 1 ? "open" : "closed") + " · predicted " + eeg.prediction;
+    }
     const a = $("action");
     a.textContent = NAME[turn.action];
     a.className = "action";
