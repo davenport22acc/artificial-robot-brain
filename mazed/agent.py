@@ -2,13 +2,12 @@
 
 import asyncio
 import os
-from pathlib import Path
 
 from dotenv import load_dotenv
 from livekit.agents import AgentServer, JobContext, cli, function_tool, llm
 from livekit.plugins import mazed
 
-from brain.controller import Controller
+from mazed.brain_client import BrainClient
 
 load_dotenv(".env.local")
 server = AgentServer()
@@ -17,53 +16,63 @@ REQUIRED = ("MAZED_API_KEY", "LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECR
 INSTRUCTIONS = """
 Introduce yourself as a voice for an experimental simulated robot. Ask if the
 speaker wants to try a short exercise. Explain that they can stop at any time.
-Ask for their current distress on a scale from zero (none) to ten (highest).
-Only after they give an explicit number, call observe once with their rating.
-Wait for the result. Use its guidance to phrase a brief natural reply in English.
-Keep the decision_id private. Never invent a score or claim to read minds,
-diagnose someone, feel emotions, or monitor their EEG.
-Ask if that response helped. For explicit ratings of helpful, neutral or unhelpful,
-call feedback with the most recent decision_id and 1, 0 or -1 respectively.
-Wait for feedback to finish before observing another rating. If they decline
-feedback, skip learning. If a tool fails, say so and do not invent a decision.
-Respect requests for silence or to stop, regardless of the proposed action.
+Say that this brain was trained before the conversation. Ask for their current
+feeling on a scale from zero (none) to ten (highest). Only after they give an
+explicit number, call observe once with their rating. Wait for the result. Use
+its guidance to phrase a brief natural reply in English. Keep the decision_id
+private. Never invent a score or claim to read minds, diagnose someone, feel
+emotions, or monitor their EEG. Ask how they feel now, again from zero to ten.
+Call again with the most recent decision_id and that number. Wait for it to
+finish before observing another rating. If they decline a second number, call
+skip. If a tool fails, say so and do not invent a decision. Respect requests
+for silence or to stop, regardless of the proposed action.
 """
 
 
-def make_tools(controller: Controller):
+def make_tools(client: BrainClient):
     @function_tool
     async def observe(rating: float) -> dict:
-        """Run the neural circuit with the speaker's explicit distress rating from 0 to 10."""
-        if not 0 <= rating <= 10:
+        """Send the speaker's explicit feeling from 0 to 10 into the trained brain."""
+        if isinstance(rating, bool) or not isinstance(rating, (int, float)) or not 0 <= rating <= 10:
             raise llm.ToolError("Ask for a number between zero and ten.")
-        decision = await asyncio.to_thread(controller.observe, rating / 10)
-        return {key: decision[key] for key in ("decision_id", "action", "guidance")}
-
-    @function_tool
-    async def feedback(decision_id: str, reward: float) -> str:
-        """Rate the last decision by its exact ID. Use 1 for helpful, 0 for neutral, -1 for unhelpful."""
-        if reward not in (-1, 0, 1):
-            raise llm.ToolError("Use only -1, 0, or 1 for explicit feedback.")
         try:
-            await asyncio.to_thread(controller.feedback, decision_id, reward)
+            return await asyncio.to_thread(client.observe, rating)
         except ValueError as exc:
             raise llm.ToolError(str(exc)) from exc
-        return "Feedback recorded."
 
-    return [observe, feedback]
+    @function_tool
+    async def again(decision_id: str, rating: float) -> str:
+        """Record how the speaker feels now, from 0 to 10, for the last decision."""
+        if isinstance(rating, bool) or not isinstance(rating, (int, float)) or not 0 <= rating <= 10:
+            raise llm.ToolError("Ask for a number between zero and ten.")
+        try:
+            await asyncio.to_thread(client.outcome, decision_id, rating)
+        except ValueError as exc:
+            raise llm.ToolError(str(exc)) from exc
+        return "Second feeling recorded."
+
+    @function_tool
+    async def skip(decision_id: str) -> str:
+        """Close the last decision when the speaker gives no second number."""
+        try:
+            await asyncio.to_thread(client.outcome, decision_id, None)
+        except ValueError as exc:
+            raise llm.ToolError(str(exc)) from exc
+        return "No second feeling. The brain stayed as it was."
+
+    return [observe, again, skip]
 
 
-def create_session(controller):
+def create_session(client):
     return mazed.PerceptSession(
-        instructions=INSTRUCTIONS, voice="sophie", tools=make_tools(controller)
+        instructions=INSTRUCTIONS, voice="sophie", tools=make_tools(client)
     )
 
 
 @server.rtc_session(agent_name="robot-brain")
 async def entrypoint(ctx: JobContext):
     await ctx.connect()
-    controller = Controller(Path("data") / "jobs" / f"{ctx.job.id}.npy")
-    session = create_session(controller)
+    session = create_session(BrainClient())
     try:
         await session.start(ctx.room)
         await session.wait_closed()

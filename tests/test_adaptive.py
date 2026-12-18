@@ -112,9 +112,13 @@ def test_dashboard_reads_the_live_windows(tmp_path, monkeypatch):
     with TestClient(create_app()) as client:
         assert client.get("/layout").json()["actions"]["listen"] == [240, 260]
         choice = client.post("/observe", json={"distress": 0.8}).json()
-        windows = client.get("/activity").json()["windows"]
+        activity = client.get("/activity").json()
+        windows = activity["windows"]
+        assert activity["report"]["id"] == choice["decision_id"]
+        assert activity["report"]["action"] == choice["action"]
         assert any(w["kind"] == "decision" and w["duration_ms"] == 400 for w in windows)
         assert client.post("/outcome", json={"decision_id": choice["decision_id"], "after": 0.2}).status_code == 200
+        assert client.get("/activity").json()["report"]["kind"] == "outcome"
         runs = client.post("/compare", json={"distress": 0.8}).json()
         assert runs["uncoupled"]["window"]["duration_ms"] == 400
         assert runs["coupled"]["window"]["n"]
