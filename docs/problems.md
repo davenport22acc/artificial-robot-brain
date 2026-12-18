@@ -2,6 +2,8 @@
 
 The [README](../README.md) describes the target architecture. This document lists the problems we still need to solve to build it, grouped by layer in build order. Each item is marked with its priority for the Grok Build Hackathon Vienna (December 18, 2026, 12:00–18:00).
 
+Commit `acfdb5b` already addresses the brain core, coupling, action selection, a first learning rule and the Mazed tools. The remaining work is broken into tasks in [tasks.md](tasks.md).
+
 ## 1. Brain core (hackathon)
 
 - **Stable spontaneous activity.** Simulating 300 Izhikevich neurons is computationally cheap. The difficulty is tuning connection strengths so the network generates its own activity without falling silent or running away.
