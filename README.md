@@ -129,8 +129,13 @@ Use a bearer token in the Authorization header. Interactive API documentation is
 | Endpoint | Function |
 | --- | --- |
 | `POST /observe` | Send `{"distress": 0.9}` on a 0–1 scale. Returns the decision ID, action, guidance and firing rates. |
-| `GET /state` | Read the most recent simulation window, energy and pending feedback status. |
+| `GET /state` | Read the most recent simulation window, energy, coupling and pending feedback status. |
+| `GET /trace` | Read the last 400 ms window: 20 ms population rates, `[ms, neuron]` spikes, population slices and inhibitory cells. |
+| `POST /coupling` | Send `{"value": 0}` or `{"value": 1}`. Rescales the social-to-affect projection without redrawing it. |
 | `POST /feedback` | Send `{"decision_id": "<returned ID>", "reward": 1}`. Rewards range from −1 to +1. |
+| `GET /` | Static files from `web/`, with no bearer token. API routes keep the token. |
+
+Set `DEMO_NO_AUTH=1` to skip the bearer check for a localhost demo. `BRAIN_TOKEN` is then optional. Writes that send `Sec-Fetch-Site` with a value other than `same-origin` or `none` are refused.
 
 ## 5. Research experiments
 

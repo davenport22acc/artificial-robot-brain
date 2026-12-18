@@ -13,13 +13,20 @@ class Brain:
         if not (0 <= coupling <= 1 and 0 <= energy <= 1):
             raise ValueError("coupling and energy must be in [0, 1]")
         self.rng = np.random.default_rng(seed)
-        self.weights = connect(self.rng, coupling)
+        self.weights = connect(self.rng)
+        social, affect = POPULATIONS["social"], POPULATIONS["affect"]
+        self._social_affect = self.weights[social, affect].copy()
+        self.coupling = 1.0
         self.cells = Neurons(INHIBITORY, self.rng)
         self.energy = energy
         self.ms = 0
         self.last_action = None
         self.eligibility = None
         self.rates = {}
+        self.last_spikes = None
+        self.window_start_ms = None
+        if coupling != 1.0:
+            self.set_coupling(coupling)
 
     def simulate(self, duration, distress=0.0, modulation=0.0, record=False):
         drive = np.full(N, 4.2)
@@ -52,10 +59,24 @@ class Brain:
             trace["proxy"] = (trace["exc"] + trace["inh"])[:, ~INHIBITORY].mean(axis=1)
         return spikes, trace
 
+    def set_coupling(self, value):
+        if isinstance(value, (bool, np.bool_)) or not isinstance(
+            value, (int, float, np.floating)
+        ):
+            raise TypeError("coupling must be a number in [0, 1]")
+        value = float(value)
+        if not np.isfinite(value) or not 0.0 <= value <= 1.0:
+            raise ValueError("coupling must be in [0, 1]")
+        social, affect = POPULATIONS["social"], POPULATIONS["affect"]
+        self.weights[social, affect] = self._social_affect * value
+        self.coupling = value
+
     def observe(self, distress, record=False):
         if not 0 <= distress <= 1:
             raise ValueError("distress must be in [0, 1]")
         spikes, trace = self.simulate(400, distress=distress, record=record)
+        self.last_spikes = spikes
+        self.window_start_ms = self.ms - spikes.shape[0] + 1
         choices = [a for a in ACTIONS if COST[a] <= self.energy]
         action = max(choices, key=self.rates.get)
         self.last_action = action
@@ -88,11 +109,51 @@ class Brain:
         self.eligibility = None
         return {"weight_change": float((updated - previous).sum()), "gate": gate}
 
+    def trace(self, bin_ms=20):
+        populations = {name: [group.start, group.stop] for name, group in POPULATIONS.items()}
+        actions = {name: [group.start, group.stop] for name, group in ACTIONS.items()}
+        inhibitory = [int(i) for i in np.flatnonzero(INHIBITORY)]
+        empty = {
+            "bin_ms": bin_ms,
+            "duration_ms": 0,
+            "window_start_ms": None,
+            "populations": populations,
+            "actions": actions,
+            "inhibitory": inhibitory,
+            "rates_hz": {name: [] for name in POPULATIONS | ACTIONS},
+            "spikes": [],
+            "coupling": self.coupling,
+        }
+        if self.last_spikes is None:
+            return empty
+        spikes = self.last_spikes
+        duration = int(spikes.shape[0])
+        usable = duration - duration % bin_ms
+        n_bins = usable // bin_ms
+        rates = {}
+        for name, group in (POPULATIONS | ACTIONS).items():
+            window = spikes[:usable, group]
+            binned = window.reshape(n_bins, bin_ms, -1)
+            rates[name] = [round(float(v) * 1000, 3) for v in binned.mean(axis=(1, 2))]
+        times, neurons = np.nonzero(spikes)
+        return {
+            "bin_ms": bin_ms,
+            "duration_ms": duration,
+            "window_start_ms": int(self.window_start_ms),
+            "populations": populations,
+            "actions": actions,
+            "inhibitory": inhibitory,
+            "rates_hz": rates,
+            "spikes": [[int(t), int(n)] for t, n in zip(times, neurons)],
+            "coupling": self.coupling,
+        }
+
     def state(self):
         return {
             "action": self.last_action,
             "energy": round(self.energy, 5),
             "simulated_ms": self.ms,
+            "coupling": self.coupling,
             "rates_hz": self.rates,
             "feedback_pending": self.eligibility is not None,
         }

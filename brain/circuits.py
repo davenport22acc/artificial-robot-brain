@@ -22,7 +22,8 @@ MEMORY = np.arange(170, 220)[~INHIBITORY[170:220]]
 OUTPUT = POPULATIONS["action"]
 
 
-def connect(rng, coupling):
+def connect(rng):
+    """Draw the circuit at coupling 1. Brain.set_coupling rescales social-to-affect."""
     w = np.zeros((N, N))
 
     def project(src, dst, strength, p=0.25):
@@ -34,10 +35,10 @@ def connect(rng, coupling):
     for group in POPULATIONS.values():
         project(group, group, 0.55)
         project(group, group, -1.6, 0.55)
-    for source in ("body", "social"):
-        # Draw the same edges at zero coupling to preserve the rest of the circuit.
-        gain = coupling if source == "social" else 1.0
-        project(POPULATIONS[source], POPULATIONS["affect"], 3.2 * gain, 0.5)
+    # Body and social use the same draw. Coupling only rescales the social block,
+    # so switching it on and off compares one wiring rather than two random graphs.
+    project(POPULATIONS["body"], POPULATIONS["affect"], 3.2, 0.5)
+    project(POPULATIONS["social"], POPULATIONS["affect"], 3.2, 0.5)
     project(POPULATIONS["affect"], POPULATIONS["regulation"], 2.5, 0.45)
     project(POPULATIONS["regulation"], POPULATIONS["affect"], -2.4, 0.75)
     project(POPULATIONS["affect"], POPULATIONS["memory"], 2.2, 0.45)
