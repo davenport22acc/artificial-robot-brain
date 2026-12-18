@@ -1,8 +1,10 @@
 """Mazed Percept-1 standalone agent for a single speaker per LiveKit room."""
 
 import asyncio
+import json
 import os
-from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 from dotenv import load_dotenv
 from livekit.agents import AgentServer, JobContext, cli, function_tool, llm
@@ -13,6 +15,7 @@ from brain.controller import Controller
 load_dotenv(".env.local")
 server = AgentServer()
 REQUIRED = ("MAZED_API_KEY", "LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET")
+BRAIN_URL = os.getenv("BRAIN_URL", "http://127.0.0.1:8743")
 
 INSTRUCTIONS = """
 Introduce yourself as a voice for an experimental simulated robot. Ask if the
@@ -28,6 +31,48 @@ Wait for feedback to finish before observing another rating. If they decline
 feedback, skip learning. If a tool fails, say so and do not invent a decision.
 Respect requests for silence or to stop, regardless of the proposed action.
 """
+
+
+def post_brain(base_url: str, path: str, payload: dict, token: str | None = None) -> dict:
+    headers = {"content-type": "application/json"}
+    if token:
+        headers["authorization"] = f"Bearer {token}"
+    request = Request(
+        base_url.rstrip("/") + path,
+        data=json.dumps(payload).encode(),
+        headers=headers,
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=30) as response:
+            return json.load(response)
+    except HTTPError as exc:
+        detail = exc.read().decode(errors="replace")
+        raise llm.ToolError(detail or f"Brain returned {exc.code}") from exc
+    except URLError as exc:
+        raise llm.ToolError("The robot brain service is not reachable.") from exc
+
+
+def make_remote_tools(post):
+    @function_tool
+    async def observe(rating: float) -> dict:
+        """Run the neural circuit with the speaker's explicit distress rating from 0 to 10."""
+        if isinstance(rating, bool) or not isinstance(rating, (int, float)) or not 0 <= rating <= 10:
+            raise llm.ToolError("Ask for a number between zero and ten.")
+        decision = await asyncio.to_thread(post, "/observe", {"distress": float(rating) / 10})
+        return {key: decision[key] for key in ("decision_id", "action", "guidance")}
+
+    @function_tool
+    async def feedback(decision_id: str, reward: float) -> str:
+        """Rate the last decision by its exact ID. Use 1 for helpful, 0 for neutral, -1 for unhelpful."""
+        if reward not in (-1, 0, 1):
+            raise llm.ToolError("Use only -1, 0, or 1 for explicit feedback.")
+        await asyncio.to_thread(
+            post, "/feedback", {"decision_id": decision_id, "reward": float(reward)}
+        )
+        return "Feedback recorded."
+
+    return [observe, feedback]
 
 
 def make_tools(controller: Controller):
@@ -62,8 +107,11 @@ def create_session(controller):
 @server.rtc_session(agent_name="robot-brain")
 async def entrypoint(ctx: JobContext):
     await ctx.connect()
-    controller = Controller(Path("data") / "jobs" / f"{ctx.job.id}.npy")
-    session = create_session(controller)
+    token = None if os.getenv("DEMO_NO_AUTH") == "1" else os.getenv("BRAIN_TOKEN")
+    tools = make_remote_tools(
+        lambda path, payload: post_brain(BRAIN_URL, path, payload, token)
+    )
+    session = mazed.PerceptSession(instructions=INSTRUCTIONS, voice="sophie", tools=tools)
     try:
         await session.start(ctx.room)
         await session.wait_closed()

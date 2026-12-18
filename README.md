@@ -106,7 +106,7 @@ python -m venv .venv
 
 ### Mazed Percept-1
 
-[Percept-1 for LiveKit](https://percept.mazed.ai/) runs the English voice conversation. Its two function tools call Python in the worker process. The offline voice test exercises the pinned plugin's schema and dispatch code. A live call requires beta access and a reachable LiveKit project.
+[Percept-1 for LiveKit](https://percept.mazed.ai/) runs the English voice conversation. Its two function tools post to the shared brain at `BRAIN_URL` (default `http://127.0.0.1:8743`), so `/state` and `/trace` show the live call. The offline voice test exercises the pinned plugin's schema and dispatch code. A live call requires beta access and a reachable LiveKit project.
 
 1. Install the optional voice dependencies with `.\.venv\Scripts\python -m pip install -r requirements-voice.txt`. Rerun the tests to include the plugin test.
 2. Set `MAZED_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` locally in the environment or an ignored `.env.local` file. Keep credentials and participant data out of Git.
