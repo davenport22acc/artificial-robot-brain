@@ -11,7 +11,7 @@
 [![Encoder](https://img.shields.io/badge/Meta-UBM_Tiny-3150a2?style=flat-square)](eeg/stage_encoder.py)
 [![Voice](https://img.shields.io/badge/Mazed-Sophie-a33e2b?style=flat-square)](mazed/stage_voice.py)
 
-[**Watch the demo ↗**](https://youtube.com/shorts/q6grxS3aTek) &nbsp; · &nbsp; [Hosted experiment](https://artificial-robot-brain.vercel.app/) &nbsp; · &nbsp; [Run locally](#run-the-demo) &nbsp; · &nbsp; [EEG dataset](datasets/cyton-screened) &nbsp; · &nbsp; [Results](#what-happened-in-the-experiments)
+[**Watch the demo ↗**](https://youtube.com/shorts/q6grxS3aTek) &nbsp; · &nbsp; [Deployed Product](https://artificial-robot-brain.vercel.app/) &nbsp; · &nbsp; [Run locally](#run-the-demo) &nbsp; · &nbsp; [EEG dataset](datasets/cyton-screened) &nbsp; · &nbsp; [Results](#what-happened-in-the-experiments)
 
 <img src="mazed/brain3d/neuron.png" width="720" alt="Glass-like neuron with branching dendrites, a coral cell body and a long axon ending in synaptic terminals">
 
