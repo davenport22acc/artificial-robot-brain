@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+import io
 import json
 import os
 import secrets
@@ -14,19 +15,30 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from eeg.stage_signal import SignalError, live, replay
+from eeg.stage_signal import (
+    MAX_EVENT_BYTES,
+    MAX_RAW_BYTES,
+    Recording,
+    SignalError,
+    live,
+    load_session,
+    upload_recording,
+)
 
 from .stage_core import Circuit, EncoderProcess
 from .stage_voice import GUIDE, settings, speak
 
 BRAIN_ASSETS = {
     "view.js": "application/javascript",
+    "stage-ui.js": "application/javascript",
+    "plots.js": "application/javascript",
     "stage-icons.js": "application/javascript",
     "three.module.min.js": "application/javascript",
     "GLTFLoader.js": "application/javascript",
     "BufferGeometryUtils.js": "application/javascript",
     "robot-brain.glb": "model/gltf-binary",
     "eeg-headset.glb": "model/gltf-binary",
+    "neuron.png": "image/png",
     "bodoni-regular.woff2": "font/woff2",
     "bodoni-italic.woff2": "font/woff2",
     "pinyon.woff2": "font/woff2",
@@ -36,14 +48,48 @@ BRAIN_ASSETS = {
 
 class Choice(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    mode: Literal["live", "replay"]
+    mode: Literal["live", "replay", "upload"]
     trial: int | None = None
+    upload: str | None = None
 
 
 class Voice(BaseModel):
     model_config = ConfigDict(extra="forbid")
     turn: str
     cached: bool = False
+
+
+async def read_upload(request: Request, recorded: Recording):
+    """Receive the optional JSONL prefix and original TXT as one bounded binary stream."""
+    if (
+        request.headers.get("content-type", "").split(";")[0]
+        != "application/octet-stream"
+    ):
+        raise HTTPException(415, "Choose an OpenBCI TXT file.")
+    try:
+        event_size = int(request.headers.get("x-events-bytes", "0"))
+        declared_size = int(request.headers.get("content-length", "0"))
+    except ValueError as exc:
+        raise HTTPException(400, "Invalid upload lengths.") from exc
+    if (
+        not 0 <= event_size <= MAX_EVENT_BYTES
+        or declared_size > MAX_RAW_BYTES + event_size
+    ):
+        raise HTTPException(
+            413, "Maximum sizes are 128 MiB for EEG and 1 MiB for events."
+        )
+
+    events = bytearray()
+    with io.BytesIO() as raw:
+        async for chunk in request.stream():
+            prefix = min(len(chunk), event_size - len(events))
+            events.extend(chunk[:prefix])
+            if raw.tell() + len(chunk) - prefix > MAX_RAW_BYTES:
+                raise HTTPException(413, "EEG exceeds 128 MiB.")
+            raw.write(chunk[prefix:])
+        if not raw.tell():
+            raise HTTPException(400, "Choose a nonempty Cyton TXT recording.")
+        return await asyncio.to_thread(upload_recording, raw, bytes(events), recorded)
 
 
 def create_app():
@@ -54,7 +100,8 @@ def create_app():
         if (audio / (a + ".wav")).is_file() and (audio / (a + ".json")).is_file()
     ]
     session = os.getenv("EEG_DEMO_SESSION")
-    recorded = replay(Path(session)) if session else {}
+    recorded = load_session(Path(session)) if session else Recording()
+    uploaded = None
     encoder = EncoderProcess()
     lock = asyncio.Lock()
     circuit = None
@@ -100,8 +147,10 @@ def create_app():
             {
                 "Cache-Control": "no-store",
                 "X-Frame-Options": "DENY",
-                "Referrer-Policy": "no-referrer",
-                "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; media-src 'self' data:; frame-ancestors 'none'",
+                "Referrer-Policy": "strict-origin-when-cross-origin"
+                if req.url.path == "/"
+                else "no-referrer",
+                "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; media-src 'self' data:; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'",
             }
         )
         return r
@@ -128,7 +177,9 @@ def create_app():
     @app.get("/status")
     def status():
         return {
-            "trials": list(recorded),
+            "trials": list(recorded.windows),
+            "recordedDate": recorded.recorded_date,
+            "total": recorded.total,
             "saved": saved,
             "ready": encoder.ready,
             "failure": failure,
@@ -136,19 +187,53 @@ def create_app():
             "phase": phase,
         }
 
-    def snapshot(mode, trial):
+    @app.post("/upload")
+    async def upload(request: Request):
+        nonlocal uploaded, phase
+        if lock.locked():
+            raise HTTPException(409, "Stage busy.")
+        async with lock:
+            phase = "upload"
+            try:
+                recording = await read_upload(request, recorded)
+            except SignalError as exc:
+                raise HTTPException(422, str(exc)) from exc
+            finally:
+                phase = "idle"
+            # Keep only the screened windows from the latest successful upload.
+            token = secrets.token_urlsafe(18)
+            uploaded = token, recording
+            return {
+                "upload": token,
+                "trials": list(recording.windows),
+                "recordedDate": recording.recorded_date,
+                "total": recording.total,
+                "marked": recording.marked,
+            }
+
+    def snapshot(mode, trial, upload):
         if mode == "live":
             try:
-                return live()
+                return live(), None
             except SignalError as e:
                 raise HTTPException(409, str(e)) from e
-        if mode != "replay" or trial not in recorded:
+        if mode == "upload":
+            current = uploaded
+            if not current or current[0] != upload:
+                raise HTTPException(409, "Upload this recording again.")
+            source = current[1]
+        elif mode == "replay":
+            source = recorded
+        else:
+            raise HTTPException(404, "Select a recording.")
+        if trial not in source.windows:
             raise HTTPException(404, "Select a screened recording.")
-        return recorded[trial]
+        return source.windows[trial], source.ratings.get(trial)
 
     @app.get("/window")
-    def window(mode: str, trial: int | None = None):
-        return snapshot(mode, trial).display()
+    def window(mode: str, trial: int | None = None, upload: str | None = None):
+        w, ratings = snapshot(mode, trial, upload)
+        return {**w.display(), "ratings": ratings}
 
     @app.post("/decide")
     async def decide(choice: Choice):
@@ -157,7 +242,13 @@ def create_app():
             raise HTTPException(409, "Model busy or loading.")
         async with lock:
             phase = "input"
-            w = await asyncio.to_thread(snapshot, choice.mode, choice.trial)
+            try:
+                w, ratings = await asyncio.to_thread(
+                    snapshot, choice.mode, choice.trial, choice.upload
+                )
+            except HTTPException:
+                phase = "error"
+                raise
             if problems := w.issues():
                 phase = "error"
                 raise HTTPException(409, " · ".join(problems))
@@ -180,7 +271,7 @@ def create_app():
             phase = "decision"
             return {
                 **result,
-                "window": w.display(),
+                "window": {**w.display(), "ratings": ratings},
                 "turn": pending[0],
                 "guidance": GUIDE[result["action"]],
             }

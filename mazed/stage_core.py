@@ -9,10 +9,62 @@ from copy import deepcopy
 
 import numpy as np
 
-from brain.mediator import respond, secrete
+from brain.homeostasis import AFFECT
+from brain.mediator import TAU_MS, respond, secrete
 from brain.runtime import load
+from eeg.adapter import BANKS, DURATION
 from eeg.emotion import OUT, EmotionAdapter
 from eeg.stage_signal import SignalError
+
+BIN_MS = 25
+
+
+def _affect_trace(raster, signal, atp_mM):
+    """Bin the same 1 ms spike raster used by the stage animation."""
+    bins = raster[:, BANKS].reshape(-1, BIN_MS, *BANKS.shape)
+    rates = bins.mean(axis=(1, 3)) * 1000
+    # Each trial starts from the same mediator-free checkpoint. Sample the
+    # exponential applied by respond() at the start of each subsequent bin.
+    elapsed = np.arange(0, len(raster), BIN_MS) - DURATION
+    mediator = np.zeros(len(elapsed))
+    after = elapsed >= 0
+    mediator[after] = signal["peak"] * np.exp(-elapsed[after] / TAU_MS)
+    return {
+        "calm_hz": rates[:, 0].tolist(),
+        "distress_hz": rates[:, 1].tolist(),
+        "mediator": mediator.tolist(),
+        "margin_hz": signal["margin_hz"],
+        "atp_mM": atp_mM,
+    }
+
+
+def _summarize_affect(runs):
+    """Keep the rendered trial separate from the ensemble used to choose an action."""
+    first = runs[0]["affect"]
+    return {
+        "bin_ms": BIN_MS,
+        "cue_ms": DURATION,
+        "duration_ms": len(first["mediator"]) * BIN_MS,
+        "first": first,
+        "mean": {
+            key: np.mean([r["affect"][key] for r in runs], axis=0).tolist()
+            for key in first
+        },
+        "release_runs": sum(r["release"] > 0 for r in runs),
+        "runs": [
+            {
+                "seed": r["seed"],
+                "calm_hz": r["rates"][0],
+                "distress_hz": r["rates"][1],
+                "margin_hz": r["affect"]["margin_hz"],
+                "release": r["release"],
+                "atp_cost_mM": r["atp"],
+                "action": r["action"],
+                "blocked": r["blocked"],
+            }
+            for r in runs
+        ],
+    }
 
 
 class PartialAdapter(EmotionAdapter):
@@ -97,11 +149,17 @@ class Circuit:
         # Independent trials and identical noise across clips and receptor arms.
         b = deepcopy(self.brain)
         b.rng = np.random.default_rng(seed)
+        # Mean mM per affect cell at cue onset, either side of secretion,
+        # and after action selection. The last interval includes metabolism.
+        atp_mM = [float(b.cells.atp[AFFECT].mean())]
         _, rates = self.adapter.present(b, tokens)
         spikes = b.last_window[1]
+        atp_mM.append(float(b.cells.atp[AFFECT].mean()))
         signal = secrete(b, rates)
+        atp_mM.append(float(b.cells.atp[AFFECT].mean()))
         twin = deepcopy(b) if signal["peak"] > 0 else None
         action = respond(b, signal)
+        atp_mM.append(float(b.cells.atp[AFFECT].mean()))
         blocked = respond(twin, signal, blocked=True) if twin is not None else action
         raster = np.concatenate([spikes, b.last_window[1]])
         b.outcome(b.pending["decision_id"], None)
@@ -113,6 +171,7 @@ class Circuit:
             "rates": rates.tolist(),
             "seed": seed,
             "spikes": np.argwhere(raster).tolist(),
+            "affect": _affect_trace(raster, signal, atp_mM),
         }
 
     def vote(self, tokens):
@@ -129,4 +188,5 @@ class Circuit:
             "atp": float(np.mean([r["atp"] for r in runs])),
             "changes": sum(r["blocked"] != r["action"] for r in runs),
             "spikes": runs[0]["spikes"],
+            "affect": _summarize_affect(runs),
         }

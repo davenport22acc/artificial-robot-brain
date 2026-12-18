@@ -1,272 +1,257 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Artificial Robot Brain</title>
+<title>Artificial Robot Brain · OpenBCI × Mazed</title>
 <link rel="stylesheet" href="/brain3d/stage.css">
-<body>
-<svg class="filters" aria-hidden="true" focusable="false">
-    <defs>
-        <filter id="frost" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
-            <feGaussianBlur in="SourceGraphic" stdDeviation="3.5" result="soft"/>
-            <feTurbulence type="fractalNoise" baseFrequency=".17 .32" numOctaves="3" seed="41" result="ripples"/>
-            <feDisplacementMap in="soft" in2="ripples" scale="63" xChannelSelector="R" yChannelSelector="G"/>
-        </filter>
-    </defs>
-</svg>
-<div class="portrait" aria-hidden="true"></div>
-<main>
-<header>
-    <div class="brand">OpenBCI × Mazed</div>
-    <div class="health"><i class="dot" id="lamp"></i><span id="health">Starting the brain…</span></div>
-</header>
-<div class="hero">
-    <h1>Artificial <em>Robot</em> Brain</h1>
-    <p class="subtitle">Human EEG, artificial neurons and the voice of Sophie</p>
-</div>
-<section id="brainViz" aria-label="From EEG to speech">
-    <div class="timeline" aria-label="EEG to voice processing timeline">
-        <div class="step active" data-step="input" aria-current="step">
-            <div class="icon"><canvas id="headsetModel" aria-label="3D eight-channel EEG headset"></canvas></div>
-            <h3><span class="step-no">01</span>EEG headset</h3><span class="step-state" id="stepInput">Awaiting recording</span>
-        </div>
-        <div class="step" data-step="encoding">
-            <div class="icon"><canvas id="encoderModel" aria-label="3D UBM token representation"></canvas></div>
-            <h3><span class="step-no">02</span>UBM Tiny</h3><span class="step-state" id="stepEncoder">EEG encoder</span>
-        </div>
-        <div class="step" data-step="brain">
-            <div class="icon"><canvas id="brainModel" tabindex="0" aria-label="Rotatable Blender model of 300 neurons showing simulated spike activity"></canvas></div>
-            <h3><span class="step-no">03</span>Robot brain</h3><span class="step-state" id="stepBrain">Drag to rotate</span>
-            <p id="modelFallback" hidden>3D unavailable. See spike data below.</p>
-        </div>
-        <div class="step" data-step="voice">
-            <div class="icon"><canvas id="voiceModel" aria-label="Sculptural sound wave representing Mazed speech"></canvas></div>
-            <h3><span class="step-no">04</span>Sophie</h3><span class="step-state" id="stepVoice">Mazed Percept-1</span>
-        </div>
-    </div>
-</section>
-<div class="toolbar">
-    <div class="field">
-        <span class="field-label">Input source</span>
-        <div class="switch" aria-label="Input source"><button id="recorded" aria-pressed="true">Recording</button><button id="live" aria-pressed="false">Live Cyton</button></div>
-    </div>
-    <label class="field select"><span class="field-label">EEG scene</span><select id="scene" aria-label="Recorded EEG scene"></select></label>
-    <label class="field select"><span class="field-label">Voice source</span><select id="output" aria-label="Voice source"><option value="new">New Mazed reply</option><option value="saved">Saved Mazed audio</option></select></label>
-    <button id="run" disabled>Run EEG → Speak</button>
-</div>
-<p id="status" role="status" aria-live="polite"></p>
-<section id="reply" hidden>
-    <div><span class="tag">Selected behavior</span><h2 id="decision">Awaiting EEG</h2><p class="small" id="guidance">The voice receives only the chosen behavior instruction.</p></div>
-    <div class="response" aria-live="polite"><div class="tag" id="voiceTag">Mazed · Sophie</div><p id="text">Run a scene to hear the response.</p><audio id="audio" controls hidden></audio></div>
-</section>
-<section class="measurements" aria-label="Simulation details">
-    <div class="neural-status">
-        <span id="modelPhase">Loading 3D brain…</span><span id="modelTime">0 / 700 ms</span>
-        <progress id="modelProgress" max="700" value="0" hidden aria-label="Simulation time"></progress>
-        <span id="modelMetrics">Mean mediator release — · ATP cost —</span>
-        <button id="modelReplay" disabled>Replay spikes</button>
-    </div>
-    <div class="populations" aria-label="Neural population firing rates">
-        <div class="population" data-population="body"><span>Body</span><small>40 cells</small><b>–</b><div class="track"><i></i></div></div>
-        <div class="population" data-population="social"><span>Social input</span><small>40 cells</small><b>–</b><div class="track"><i></i></div></div>
-        <div class="population" data-population="affect"><span>Affect</span><small>60 cells</small><b>–</b><div class="track"><i></i></div></div>
-        <div class="population" data-population="regulation"><span>Regulation</span><small>30 cells</small><b>–</b><div class="track"><i></i></div></div>
-        <div class="population" data-population="memory"><span>Memory</span><small>50 cells</small><b>–</b><div class="track"><i></i></div></div>
-        <div class="population" data-population="modulation"><span>Modulation</span><small>20 cells</small><b>–</b><div class="track"><i></i></div></div>
-        <div class="population" data-population="action"><span>Action</span><small>60 cells</small><b>–</b><div class="track"><i></i></div></div>
-    </div>
-<div class="signals">
-    <section>
-        <div class="row"><h2>Headset signal</h2><span class="tag" id="sourceTag">Recorded EEG</span></div>
-        <canvas id="eeg" aria-label="Cyton waveforms over eight seconds"></canvas>
-        <p id="inputNote" class="small"></p>
-    </section>
-    <section>
-        <div class="row"><h2>Neural activity</h2><span class="tag" id="brainTag">300 neurons</span></div>
-        <canvas id="raster" aria-label="Spike raster from the first of twelve matched simulations"></canvas>
-        <div class="row small"><span id="times">Sensory input → Action</span><span id="release">Signal release —</span></div>
-        <div class="votes" id="votes"></div>
-        <p class="small" id="brainNote">Each of 12 simulations votes for a behavior.</p>
-    </section>
-</div>
-</section>
-<footer><span>Diagrammatic neural layout. Experimental transfer from public EEG. Subjective empathy remains unverified.</span><span>Raw EEG stays local · Microphone off</span></footer>
-</main>
 <script type="importmap">{"imports":{"three":"/brain3d/three.module.min.js"}}</script>
+<script type="module" src="/brain3d/stage-ui.js"></script>
 <script type="module" src="/brain3d/view.js"></script>
 <script type="module" src="/brain3d/stage-icons.js"></script>
-<script>
-const el=id=>document.getElementById(id);
-const names={listen:"Listen",offer_help:"Offer help",recharge:"Recharge"};
-let mode="replay", ready=false, busy=false, loading=false, st, current, version=0, data, frozen=false;
-const sound=el("audio");
-const pipelineSteps=["input","encoding","brain","voice"];
-let activeStep="input";
-function setStep(step, detail){
- activeStep=step;
- const index=pipelineSteps.indexOf(step);
- document.querySelectorAll(".step").forEach(item=>{
-  const i=pipelineSteps.indexOf(item.dataset.step);
-  item.classList.toggle("active",i===index);
-  item.classList.toggle("done",i<index);
-  if(i===index)item.setAttribute("aria-current","step");
-  else item.removeAttribute("aria-current");
- });
- if(step==="encoding"){el("stepEncoder").textContent=detail||"Encoding EEG";el("modelPhase").textContent="Encoding EEG…"}
- if(step==="brain"){el("stepBrain").textContent=detail||"Simulating 300 cells";if(!detail)el("modelPhase").textContent="Simulating 300 cells…"}
- if(step==="voice")el("stepVoice").textContent=detail||"Generating reply";
- if(index>1)el("stepEncoder").textContent="64 tokens ready";
- if(index>2)el("stepBrain").textContent="Decision selected";
-}
-async function observePipeline(){
- if(!busy||data)return;
- try{
-  const {phase}=await api("/status");
-  if(!busy||data)return;
-  if(phase==="encoding")setStep("encoding");
-  if(phase==="simulating"||phase==="decision")setStep("brain");
- }catch{}
-}
-function waitForSpikeReplay(){
- if(!window.brainViewReady)return Promise.resolve();
- return new Promise(resolve=>{
-  let timeout;
-  const done=()=>{clearTimeout(timeout);window.removeEventListener("brain-playback-finished",done);resolve()};
-  window.addEventListener("brain-playback-finished",done,{once:true});
-  timeout=setTimeout(done,6500);
- });
-}
-async function api(url,body){
- const res=await fetch(url,{headers:{"X-Stage":"1","Content-Type":"application/json"},method:body?"POST":"GET",body:body?JSON.stringify(body):undefined});
- if(!res.ok){let msg=await res.json().catch(()=>({}));throw Error(typeof msg.detail==="string"?msg.detail:"Stage error. Check the local server.")}
- return res.json()
-}
-function ctx(id){
- const c=el(id),w=c.clientWidth,h=c.clientHeight,k=window.devicePixelRatio||1;
- c.width=w*k;c.height=h*k;
- const g=c.getContext("2d");g.scale(k,k);g.font="12px Consolas,monospace";return [g,w,h];
-}
-function draw(){
- const [g,w,h]=ctx("eeg"),dy=(h-20)/8;
- g.fillStyle="#9faea1";
- for(let i=0;i<8;i++)g.fillText(i+"s",36+i*(w-36)/8,h-3);
- if(current)current.traces.forEach((v,i)=>{
-   let y=dy*(i+.5);g.fillStyle=current.rail[i]?"#d8c6a9":i?"#b9cebb":"#7f9182";g.fillText(current.sites[i],0,y+4);
-   if(current.rail[i]){g.fillText("RAILED · excluded",44,y+4);return}
-   g.beginPath();g.strokeStyle=i===0?"#738577":i<4?"#a6c1ac":"#c7e9ca";g.lineWidth=1;
-   v.forEach((u,j)=>g.lineTo(36+(w-36)*j/v.length,y-Math.max(-1,Math.min(1,u/60))*dy*.46));g.stroke()
- });
- const [b,bw,bh]=ctx("raster");
- if(!data){b.fillStyle="#9faea1";b.fillText("Waiting for spike data",12,bh*.5);return}
- for(const [ms,n] of data.spikes){b.fillStyle=n<80?"#95b49a":n<140?"#d6e7c9":n<240?"#687f6e":"#e7f2dc";b.fillRect(bw*ms/700,bh*n/300,1.25,1.15)}
-}
-function votes(){
- el("votes").innerHTML=Object.entries(names).map(([k,label])=>{
- const count=data?(data.votes[k]||0):0;
- return '<div class="vote">'+label+' <b>'+(data?count:"–")+'</b><div class="track"><i style="width:'+100*count/12+'%;background:'+(data?.action===k?"#c7e9ca":"#a6bba5")+'"></i></div></div>'
- }).join("")
-}
-function controls(){
- for(const id of ["live","recorded","scene","output"])el(id).disabled=busy;
- el("run").disabled=busy||!ready||!current||current.issues.length>0;
- el("run").textContent=busy?"Running…":"Run EEG → Speak";
-}
-function renderWindow(w){
- current=w;el("sourceTag").textContent=w.source==="replay"?"Recorded · Scene "+w.trial:"Live input · "+new Date(w.end*1000).toLocaleTimeString();
- el("stepInput").textContent=w.issues.length?"Signal check required":w.source==="replay"?"Scene "+w.trial+" · 8 s loaded":"8 s live data";
- el("inputNote").textContent="250 Hz · 8 s · 1–40 Hz display · Fp1 excluded · 7 channels → 4 matched sites";draw()
-}
-function reset(){
- el("reply").hidden=true;
- sound.pause();sound.hidden=true;sound.removeAttribute("src");data=null;frozen=false;
- window.brainDecision=null;window.dispatchEvent(new CustomEvent("brain-decision",{detail:null}));
- setStep("input");el("stepEncoder").textContent="EEG encoder";el("stepBrain").textContent="Drag to rotate";el("stepVoice").textContent="Mazed Percept-1";
- el("decision").textContent="Awaiting EEG";el("text").textContent="Run a scene to hear the response.";
- el("guidance").textContent="The voice receives only the chosen behavior instruction.";
- el("voiceTag").textContent="Mazed · Sophie";el("release").textContent="Signal release —";
- el("brainNote").textContent="Each of 12 simulations votes for a behavior.";
- el("times").textContent="Sensory input → Action";votes();draw()
-}
-function source(){return {mode,trial:mode==="live"?null:Number(el("scene").value)}}
-async function refresh(){
- if(busy||frozen||loading)return;
- const seq=version;loading=true;
- try{
- const w=await api(mode==="live"?"/window?mode=live":"/window?mode=replay&trial="+source().trial);
- if(seq!==version||busy)return;
- renderWindow(w);el("status").textContent=w.issues.join(" · ")||(ready?"":st?.failure||"Loading the EEG encoder…");
- }catch(e){if(seq===version&&!busy){current=null;draw();el("status").textContent=e.message}}
- finally{loading=false;controls();if(seq!==version&&!busy)refresh()}
-}
-function change(m){
- mode=m;version++;current=null;
- el("recorded").setAttribute("aria-pressed",m==="replay");el("live").setAttribute("aria-pressed",m==="live");el("scene").closest(".field").hidden=m==="live";
- el("sourceTag").textContent=m==="live"?"Waiting for Cyton":"Recorded EEG";
- el("inputNote").textContent="";reset();controls();refresh()
-}
-async function check(){
- try{
- let s=await api("/status");let initial=!st;st=s;
- if(initial){
- el("scene").replaceChildren(...s.trials.map(n=>new Option("Scene "+n,n)));
- if(s.trials.includes(10))el("scene").value="10";
- if(s.missing.length&&s.saved.length===3)el("output").value="saved";
- }
- el("output").options[1].disabled=s.saved.length!==3;
- ready=s.ready&&(el("output").value==="saved"?s.saved.length===3:!s.missing.length);
- el("health").textContent=s.failure?"Model error":!s.ready?"Loading UBM Tiny…":el("output").value==="saved"?"Saved audio mode":s.missing.length?"Voice keys missing":"Mazed configured";
- el("lamp").classList.toggle("ok",ready);
- if(initial)change("replay");
- if(!busy&&!frozen){
- if(s.failure)el("status").textContent=s.failure;
- else if(!ready&&s.ready)el("status").textContent="Set "+s.missing.join(", ")+" in .env.local.";
- else if(ready&&current&&!current.issues.length)el("status").textContent="";
- }
- }catch(e){ready=false;el("health").textContent="Server unavailable";el("status").textContent=e.message}
- controls()
-}
-async function run(){
- if(!ready||busy||!current)return;
- busy=true;version++;reset();controls();const saved=el("output").value==="saved";
- const monitor=setInterval(observePipeline,160);
- try{
- el("status").textContent="Encoding eight seconds of EEG and simulating 12 decisions…";
- window.dispatchEvent(new CustomEvent("brain-processing"));
- el("decision").textContent="Processing EEG";el("text").textContent="Waiting for the brain’s decision…";
- data=await api("/decide",source());
- frozen=true;
- el("reply").hidden=false;
- renderWindow(data.window);
- votes();
- setStep("brain","Replay simulated spikes");
- const playback=waitForSpikeReplay();
- window.brainDecision=data;window.dispatchEvent(new CustomEvent("brain-decision",{detail:data}));
- el("modelReplay").disabled=true;
- el("decision").textContent=names[data.action];el("guidance").textContent=data.guidance;
- el("times").textContent="300 ms input  /  400 ms choice · run 1";
- el("release").textContent="Mean release "+Math.abs(data.release).toFixed(4);
- el("brainNote").textContent=(data.tie?"Tie · first matching vote wins. ":"")+"Receptor block changed "+data.changes+"/12 choices.";
- el("voiceTag").textContent=saved?"Saved Mazed audio":"Mazed · Sophie";
- el("status").textContent="Replaying neural activity…";
- await playback;
- setStep("voice",saved?"Loading saved audio":"Generating reply");
- el("status").textContent=saved?"Loading a saved reply…":"Sophie is generating a new reply via Mazed…";
- el("text").textContent="Waiting for audio…";
- const r=await api("/voice",{turn:data.turn,cached:saved});
- el("voiceTag").textContent=r.provider+" · Sophie";el("text").textContent=r.text||"Voice response received";
- sound.src="data:audio/wav;base64,"+r.wav;sound.hidden=false;
- setStep("voice","Reply ready");
- el("status").textContent=mode==="live"?"Captured live window. Select Live Cyton to refresh the display.":"";
- try{await sound.play()}catch{el("status").textContent="Press Play to hear Sophie."}
- }catch(e){el("status").textContent=e.message;el("text").textContent="No voice response played.";if(!data)el("modelPhase").textContent="Awaiting EEG"}
- finally{clearInterval(monitor);busy=false;el("modelReplay").disabled=!data||!window.brainViewReady;controls()}
-}
-sound.addEventListener("play",()=>setStep("voice","Speaking"));
-sound.addEventListener("ended",()=>setStep("voice","Reply complete"));
-el("modelReplay").addEventListener("click",()=>setStep("brain","Replay simulated spikes"));
-el("run").onclick=run;el("live").onclick=()=>change("live");el("recorded").onclick=()=>change("replay");el("scene").onchange=()=>change("replay");
-el("output").onchange=()=>{reset();check()};window.onresize=draw;
-votes();draw();check();setInterval(()=>{if(!busy&&!document.hidden)check()},3000);setInterval(()=>{if(mode==="live"&&!document.hidden)refresh()},750);
-</script>
+</head>
+<body id="top">
+<header>
+    <a class="brand" href="#top">
+        <svg viewBox="0 0 42 42" aria-hidden="true">
+            <g stroke="currentColor" fill="none" stroke-width="1.5">
+                <ellipse cx="21" cy="21" rx="8" ry="19" transform="rotate(0 21 21)"/>
+                <ellipse cx="21" cy="21" rx="8" ry="19" transform="rotate(22.5 21 21)"/>
+                <ellipse cx="21" cy="21" rx="8" ry="19" transform="rotate(45 21 21)"/>
+                <ellipse cx="21" cy="21" rx="8" ry="19" transform="rotate(67.5 21 21)"/>
+                <ellipse cx="21" cy="21" rx="8" ry="19" transform="rotate(90 21 21)"/>
+                <ellipse cx="21" cy="21" rx="8" ry="19" transform="rotate(112.5 21 21)"/>
+                <ellipse cx="21" cy="21" rx="8" ry="19" transform="rotate(135 21 21)"/>
+                <ellipse cx="21" cy="21" rx="8" ry="19" transform="rotate(157.5 21 21)"/>
+            </g>
+        </svg>
+        OpenBCI <span>×</span> Mazed
+    </a>
+    <nav>
+        <button id="watch" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="currentColor" fill="none" stroke-width="1.5"/><path d="M10 7.7 16 12l-6 4.3Z" fill="currentColor"/></svg>Watch demo</button>
+        <a href="#architecture">Agent architecture <span aria-hidden="true">↘</span></a>
+    </nav>
+</header>
+<main>
+<section id="stage" aria-label="EEG demo">
+    <div class="hero">
+        <h1>Artificial <em>Robot</em> Brain</h1>
+        <p>From human EEG to 300 artificial neurons and a spoken response.</p>
+    </div>
+    <div class="timeline" aria-label="Processing stages">
+        <div class="step active" data-step="input" aria-current="step">
+            <div class="icon"><canvas id="headsetModel" aria-label="Three-dimensional eight-channel EEG headset"></canvas></div>
+            <h3>Cyton EEG</h3><span id="stepInput">8 channels · 250 Hz</span>
+        </div>
+        <div class="step" data-step="encoding">
+            <div class="icon"><canvas id="encoderModel" aria-label="64 posterior EEG tokens"></canvas></div>
+            <h3>UBM Tiny</h3><span id="stepEncoder">EEG encoding</span>
+        </div>
+        <div class="step" data-step="brain">
+            <div class="icon"><canvas id="brainModel" tabindex="0" aria-label="300 simulated neurons. Drag or use arrow keys to rotate."></canvas></div>
+            <h3>Robot brain</h3><span id="stepBrain">300 neurons</span>
+            <p id="modelFallback" hidden>3D unavailable</p>
+        </div>
+        <div class="step" data-step="voice">
+            <div class="icon"><canvas id="voiceModel" aria-label="Sculptural sound wave"></canvas></div>
+            <h3>Sophie</h3><span id="stepVoice">Mazed voice</span>
+        </div>
+    </div>
+
+    <section id="setup" aria-label="Choose EEG input">
+        <div class="sources" id="sources">
+            <button id="recorded" aria-pressed="true">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0"/></svg>
+                <span>Experiment dataset<small id="dataset">Loading local recording…</small></span>
+            </button>
+            <button id="upload" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></svg>
+                <span>Upload EEG<small id="uploadInfo">Drop or choose a .txt file</small></span>
+            </button>
+            <input id="files" type="file" multiple hidden accept=".txt,.jsonl" aria-label="Cyton TXT and optional events.jsonl">
+            <button id="live" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 4.2a11 11 0 0 0 0 15.6M7.8 7.8a6 6 0 0 0 0 8.4M19.8 4.2a11 11 0 0 1 0 15.6m-3.6-12a6 6 0 0 1 0 8.4"/><circle cx="12" cy="12" r="1.6"/></svg>
+                <span>Live Cyton<small>Via OpenBCI GUI</small></span>
+            </button>
+        </div>
+        <div class="controls">
+            <label id="sceneLabel"><span id="sceneType">Recorded scene</span><select id="scene" aria-label="Recorded EEG scene"></select></label>
+            <p id="liveNote" hidden>Latest 8 seconds<br>OpenBCI GUI stream</p>
+            <button id="run" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2Q4 0 6 1L18 9Q19 10 18 11L6 19Q4 20 4 18Z" fill="currentColor"/></svg>Start</button>
+            <label>Voice source<select id="output" aria-label="Voice source"><option value="new">New Mazed reply</option><option value="saved">Saved Mazed audio</option><option value="silent">Simulation only</option></select></label>
+        </div>
+        <p id="health" role="status">Loading the EEG encoder…</p>
+        <p id="uploadHint">OpenBCI TXT · Optional events.jsonl · EEG stays on this computer</p>
+    </section>
+    <div id="running" hidden>
+        <button class="back" id="again">← Change input</button>
+        <span id="selection"></span>
+        <button id="modelReplay" disabled>↻ Replay spikes</button>
+    </div>
+    <p id="status" role="status" hidden></p>
+    <figure id="inputPreview" hidden>
+        <figcaption>Human EEG <span id="previewTag"></span></figcaption>
+        <canvas id="previewEEG" aria-label="Input preview at 1 to 40 Hz"></canvas>
+        <p>2,000 samples per channel · Fp1 excluded · Ratings held for comparison</p>
+    </figure>
+    <div id="results" hidden>
+        <div class="figures">
+            <figure>
+                <figcaption>Human EEG <span id="sourceTag"></span></figcaption>
+                <canvas id="eeg" aria-label="Eight seconds of recorded EEG, displayed at 1 to 40 Hz"></canvas>
+                <p id="ratings"></p>
+            </figure>
+            <figure>
+                <figcaption>Artificial response <span>Mean of 12 runs</span></figcaption>
+                <canvas id="affect" aria-label="Mean firing rates of artificial neurons trained on distress and calm"></canvas>
+                <p class="legend"><span>Distress-trained cells</span><span>Calm-trained cells</span></p>
+            </figure>
+        </div>
+        <section class="summary" aria-label="Model response">
+            <div><p class="kicker">Simulated distress</p>
+                <h2 id="release"></h2>
+                <canvas id="mediator" aria-label="Mean simulated mediator level over 700 milliseconds, with a scale fitted to the peak"></canvas>
+                <p id="cost"></p><p id="effect"></p>
+                <a href="#distress">How did the EEG drive this result? ↓</a>
+            </div>
+            <div><p class="kicker" id="voiceTag">Mazed · Sophie</p>
+                <h2 id="decision"></h2>
+                <p id="text" aria-live="polite"></p>
+                <audio id="audio" controls hidden></audio>
+            </div>
+        </section>
+        <p class="caution">The circuit releases a signal when distress-trained cells fire faster than calm-trained cells during input. The participant’s rating is shown only for comparison.</p>
+        <section class="runs">
+            <h2>Did the signal <em>change the action?</em></h2>
+            <p>Each run uses the same EEG with different neural noise. Coral marks runs with signal release. Choose a run to see what changed when the receptors were blocked.</p>
+            <div id="seeds" aria-label="Choose a simulation"></div>
+            <p id="comparison"></p>
+            <p id="runRates"></p>
+            <p id="votes"></p>
+            <p id="guidance"></p>
+        </section>
+        <section id="activity">
+            <h2>Inside the <em>circuit</em></h2>
+            <p>Run 1 · 300 ms of sensory input followed by 400 ms of action selection. Drag the brain to rotate it.</p>
+            <div class="neural-status">
+                <span id="modelPhase"></span><span id="modelTime"></span>
+                <progress id="modelProgress" max="700" value="0" hidden></progress>
+                <span id="modelMetrics" hidden></span>
+            </div>
+            <canvas id="raster" aria-label="First simulation spike raster, ordered by neuron index"></canvas>
+            <div class="populations" aria-label="Firing rates">
+                <div data-population="body">Body<small>40 cells</small><b>–</b></div>
+                <div data-population="social">Social<small>40 cells</small><b>–</b></div>
+                <div data-population="affect">Affect<small>60 cells</small><b>–</b></div>
+                <div data-population="regulation">Regulation<small>30 cells</small><b>–</b></div>
+                <div data-population="memory">Memory<small>50 cells</small><b>–</b></div>
+                <div data-population="modulation">Modulation<small>20 cells</small><b>–</b></div>
+                <div data-population="action">Action<small>60 cells</small><b>–</b></div>
+            </div>
+        </section>
+    </div>
+</section>
+<section id="architecture">
+    <p class="kicker">Agent architecture</p>
+    <h2>How does a brain<br><em>respond to distress?</em></h2>
+    <p class="intro">The headset records electrical activity while a person experiences a scene. The robot uses the recording to drive its own neurons. When one group fires faster than another, the robot spends energy and becomes more likely to offer help.</p>
+    <div class="diagram">
+        <section class="capture">
+            <p class="kicker">01 &nbsp; Human experience</p>
+            <h3>One scene, <em>two records</em></h3>
+            <p>A participant reads a German emotional scenario and then rates their distress, concern and desire to help.</p>
+            <div class="fork">
+                <div>
+                    <h4>Cyton headset</h4>
+                    <p>8 channels at 250 samples per second</p>
+                    <small>Raw EEG.txt</small>
+                </div>
+                <div>
+                    <h4>Empathy Lab</h4>
+                    <p>Scene timing and the participant’s own ratings</p>
+                    <small>events.jsonl</small>
+                </div>
+            </div>
+            <h4>Synchronize the recordings</h4>
+            <p>The timestamps tell us which EEG belongs to the scene. We set the ratings aside until the robot has made its decision. Only the EEG drives its neurons.</p>
+        </section>
+
+        <section class="encoding">
+            <p class="kicker">02 &nbsp; Signal processing</p>
+            <h3>From EEG to <em>neural input</em></h3>
+            <div class="path">
+                <div>
+                    <h4>8 seconds</h4>
+                    <p>Skip windows with gaps or excessive artifacts. Each usable channel contributes 2,000 samples. This setup excludes Fp1.</p>
+                </div>
+                <div>
+                    <h4>Meta UBM Tiny</h4>
+                    <p>Meta’s Universal Brain Model breaks each of the seven remaining channels into 16 tokens. Each token describes a pattern in the EEG using 192 numbers.</p>
+                </div>
+                <div>
+                    <h4>Learned adapter</h4>
+                    <p>Four sites match the training data. The adapter turns the means and variation of the 64 tokens at P7, P8, O1 and O2 into electrical pulses for the simulated cells.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="cell" id="neuron">
+            <p class="kicker">03 &nbsp; Inside the 300-neuron circuit</p>
+            <h3>How one neuron <em>fires</em></h3>
+            <img src="/brain3d/neuron.png" alt="Illustration of a neuron with branching dendrites, a central cell body and one long axon ending in smaller branches." loading="lazy">
+            <div class="anatomy">
+                <div><h4>Dendrites</h4><p>Branches collect incoming signals. Synaptic weights determine how much each input counts.</p></div>
+                <div><h4>Cell body</h4><p>Ion channels change the cell’s voltage. If it crosses a threshold, the cell fires a spike. The model tracks its ATP energy supply.</p></div>
+                <div><h4>Axon</h4><p>The spike travels to connected cells after a short delay. It can encourage or suppress their next spike.</p></div>
+            </div>
+        </section>
+
+        <section class="balance" id="distress">
+            <p class="kicker">04 &nbsp; Affective regulation</p>
+            <h3>What counts as <em>distress?</em></h3>
+            <p>The participant may feel distressed during a scene. The headset records a mixture of electrical signals, with no label for distress. To interpret those signals, we trained two groups of cells on public EEG from people watching calm scenes and scenes of someone in pain.</p>
+            <p>Training changed the strength of the connections into each group through synaptic plasticity. Those connections stay fixed during the demo. The participant’s EEG determines which input pulses reach them.</p>
+            <div class="banks">
+                <div><h4>Distress</h4><p>24 excitatory cells trained on the empathic-pain condition</p></div>
+                <span aria-hidden="true">vs.</span>
+                <div><h4>Calm</h4><p>24 excitatory cells trained on the calm condition</p></div>
+            </div>
+            <h4>Compare firing rates over 300 ms</h4>
+            <p>If distress cells fire faster, the model releases a simulated chemical messenger. A larger gap releases more and costs the cells more ATP. If calm cells match or exceed them, release stays at zero.</p>
+            <details>
+                <summary>How the model calculates release</summary>
+                <p>Take the distress firing rate minus the calm firing rate in hertz. Call the positive part of that difference <i>d</i>. Each run starts with an empty messenger pool.</p>
+                <div class="formula">Release = 1 − exp(−<i>d</i> / 6)</div>
+                <p>At 300 ms, the model spends up to 0.06 mM of ATP per affect cell times the release. The messenger then decays with a time constant of 1.2 seconds. These are engineering choices for the simulation.</p>
+            </details>
+        </section>
+
+        <section class="choice">
+            <p class="kicker">05 &nbsp; Action selection</p>
+            <h3>Does it change <em>what Sophie says?</em></h3>
+            <p>For the next 400 ms, the messenger adds current to cells that favor offering help. A second copy gets identical neural noise with those receptor currents blocked. If the two choices differ, the messenger changed that run’s decision.</p>
+            <div id="example" hidden>
+                <p id="exampleTitle" class="kicker"></p>
+                <h4 id="exampleRating"></h4>
+                <p id="exampleDrive"></p>
+                <p id="exampleAction"></p>
+                <a href="#comparison">Compare the 12 runs ↑</a>
+            </div>
+            <div class="path action">
+                <div><h4>12 votes</h4><p>Each run votes to listen, offer help or recharge. The first matching vote breaks a tie.</p></div>
+                <div><h4>Mazed Sophie</h4><p>Sophie receives only the winning behavior instruction and speaks a reply. The EEG, story and ratings stay local.</p></div>
+                <div><h4>Human response</h4><p>In a future learning loop, we would measure EEG and ask for another rating after the reply to see whether it helped.</p></div>
+            </div>
+            <p class="limit"><strong>What this demonstrates</strong> The recording can change the circuit’s activity and behavior. The participant can also report strong distress while the model releases nothing. A change in the model does not demonstrate a shared feeling.</p>
+        </section>
+    </div>
+    <a href="#top">Back to the demo ↑</a>
+</section>
+</main>
+<dialog id="video" aria-label="Artificial Robot Brain demo video">
+    <form method="dialog"><button aria-label="Close demo">Close ×</button></form>
+    <div id="player"></div>
+    <a href="https://youtube.com/shorts/q6grxS3aTek" target="_blank" rel="noopener noreferrer">Watch on YouTube ↗</a>
+</dialog>
 </body>
 </html>

@@ -1,8 +1,12 @@
-"""One screened Cyton window from the local GUI or an explicitly selected lab run."""
+"""Screen Cyton windows from the local GUI, a configured lab run or an in-memory upload."""
 
+import hashlib
+import io
+import itertools
 import json
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -11,6 +15,9 @@ from .features import SITES, spectrum
 
 SAMPLES = 2000
 ROOT = Path.home() / "Documents/OpenBCI_GUI/Recordings"
+MAX_RAW_BYTES = 128 * 1024**2
+MAX_EVENT_BYTES = 1024**2
+MAX_LINE = 4096
 
 
 class SignalError(ValueError):
@@ -18,10 +25,11 @@ class SignalError(ValueError):
 
 
 def header(f):
-    lines = [f.readline() for _ in range(5)]
+    lines = [f.readline(MAX_LINE + 1) for _ in range(5)]
     if not (
-        b"= 8" in lines[1]
-        and b"250 Hz" in lines[2]
+        all(len(line) <= MAX_LINE for line in lines)
+        and lines[1].strip().endswith(b"= 8")
+        and lines[2].strip().endswith(b"= 250 Hz")
         and b"Cyton" in lines[3]
         and [s.strip() for s in lines[4].split(b",")[1:9]]
         == [f"EXG Channel {i}".encode() for i in range(8)]
@@ -30,11 +38,21 @@ def header(f):
 
 
 def parse(lines):
+    if not lines or any(len(line) > MAX_LINE for line in lines):
+        raise SignalError("Invalid Cyton row length.")
     try:
-        data = np.loadtxt(lines, delimiter=",", usecols=(*range(9), 22, 23), ndmin=2)
+        data = np.loadtxt(
+            lines, delimiter=",", usecols=(*range(9), 22, 23), ndmin=2, comments=None
+        )
     except (ValueError, IndexError) as e:
         raise SignalError("Incomplete Cyton rows. Wait for the next window.") from e
-    if not np.isfinite(data).all():
+    if (
+        len(data) != len(lines)
+        or not np.isfinite(data).all()
+        or np.any(np.abs(data[:, 1:9]) > 1e9)
+        or np.any((data[:, 0] < 0) | (data[:, 0] > 255) | (data[:, 0] % 1 != 0))
+        or np.any(np.abs(data[:, 9]) > 1e11)
+    ):
         raise SignalError("Invalid Cyton samples.")
     return data
 
@@ -57,6 +75,8 @@ class Window:
             return [
                 "Sample index gaps. Move the receiver closer and wait for eight clean seconds."
             ]
+        if self.mode != "live" and not regular_timing(self.data):
+            return ["Irregular recording timing."]
         _, rms, line = spectrum(x, 250)
         problems = []
         for mask, label in [
@@ -92,6 +112,10 @@ class Window:
         }
 
 
+def regular_timing(data):
+    return 6.8 <= data[-1, 9] - data[0, 9] <= 9.2 and np.all(np.diff(data[:, 9]) >= 0)
+
+
 def live(root=ROOT, now=None):
     try:
         path = max(
@@ -119,53 +143,175 @@ def live(root=ROOT, now=None):
         data = parse(lines[-SAMPLES:])
         if not -0.5 <= stamp - data[-1, 9] <= 2.5:
             raise SignalError("The last sample is stale. Check OpenBCI streaming.")
-        if (
-            not 6.8 <= data[-1, 9] - data[0, 9] <= 9.2
-            or (np.diff(data[:, 9]) < 0).any()
-        ):
+        if not regular_timing(data):
             raise SignalError("Irregular stream timing. Wait for a fresh window.")
         return Window(data, "live")
     except OSError as e:
         raise SignalError("Waiting for the local OpenBCI recording.") from e
 
 
-def replay(folder, root=ROOT):
-    # Only use confirmed marker offsets. Ignore all ratings, names and stimuli.
-    with (folder / "events.jsonl").open(encoding="utf-8") as f:
-        first = json.loads(next(f))
-        raw = Path(first["raw"]).resolve()
-        if (
-            not raw.is_relative_to(root.resolve())
-            or not raw.match("OpenBCI-RAW*.txt")
-            or first["protocol"] != "de-personal-02"
+@dataclass
+class Recording:
+    """Keep self-reports separate from the EEG window used for inference."""
+
+    windows: dict[int, Window] = field(default_factory=dict)
+    ratings: dict[int, dict[str, int]] = field(default_factory=dict)
+    total: int = 0
+    marked: bool = False
+    digest: bytes | None = None
+
+    @property
+    def recorded_date(self):
+        if self.windows:
+            first = next(iter(self.windows.values()))
+            try:
+                return datetime.fromtimestamp(first.data[0, 9]).date().isoformat()
+            except (OSError, OverflowError, ValueError):
+                return None
+        return None
+
+
+def _read_events(payload):
+    try:
+        rows = [
+            json.loads(line)
+            for line in payload.decode("utf-8-sig").splitlines()
+            if line.strip()
+        ]
+    except (ValueError, RecursionError) as exc:
+        raise SignalError(
+            "Invalid events.jsonl. Use the original Empathy Lab file."
+        ) from exc
+    if (
+        not rows
+        or not all(isinstance(row, dict) for row in rows)
+        or rows[0].get("protocol") != "de-personal-02"
+    ):
+        raise SignalError("Expected Empathy Lab protocol de-personal-02.")
+    return rows
+
+
+def _marked_windows(raw, events, mode):
+    raw_size = raw.seek(0, 2)
+    raw.seek(0)
+    header(raw)
+    last_end = raw.tell()
+    markers = {}
+    result = Recording(marked=True)
+    ratings = {}
+    for event in events:
+        if event.get("event") == "response":
+            n = event.get("trial")
+            answers = {k: event.get(k) for k in ("distress", "concern", "help")}
+            if type(n) is int and all(
+                type(v) is int and 0 <= v <= 10 for v in answers.values()
+            ):
+                ratings[n] = answers
+        if event.get("event") != "confirmed" or event.get("kind") not in (
+            "scene",
+            "ratings",
         ):
-            raise SignalError("Unexpected session format or recording location.")
-        markers = {
-            (e["kind"], e["source_trial"]): e
-            for line in f
-            if '"confirmed"' in line and (e := json.loads(line))["event"] == "confirmed"
-        }
-    result = {}
-    with raw.open("rb") as f:
-        header(f)
-        for (kind, n), a in markers.items():
-            b = markers.get(("ratings", n))
-            if kind != "scene" or not b:
-                continue
-            f.seek(a["raw_offset"])
-            length = b["raw_offset"] - a["raw_offset"]
-            if not 0 < length < 2500000:
-                raise SignalError("Unexpected scene length.")
-            data = parse(f.read(length).splitlines() + [f.readline()])
-            for e, row in [(a, data[0]), (b, data[-1])]:
-                if (e["board_index"], e["eeg_unix"], e["marker"]) != tuple(
-                    row[[0, 9, 10]]
-                ):
-                    raise SignalError("Scene markers do not match the recording.")
-            j = (len(data) - 1 - SAMPLES) // 2
-            if j < 0:
-                continue
-            window = Window(data[j : j + SAMPLES].copy(), "replay", n)
+            continue
+        n = event.get("source_trial")
+        if (
+            type(n) is not int
+            or not 1 <= n <= 100000
+            or type(event.get("raw_offset")) is not int
+            or any(
+                type(event.get(k)) not in (int, float)
+                for k in ("board_index", "eeg_unix", "marker")
+            )
+        ):
+            raise SignalError("Invalid scene marker.")
+        key = event["kind"], n
+        if key in markers:
+            raise SignalError("Duplicate scene marker.")
+        markers[key] = event
+
+    for (kind, n), start in markers.items():
+        if kind != "scene":
+            continue
+        result.total += 1
+        stop = markers.get(("ratings", n))
+        if stop is None:
+            continue  # skipped or interrupted scene
+        offset = start["raw_offset"]
+        length = stop["raw_offset"] - offset
+        if not last_end <= offset < stop["raw_offset"] < raw_size or length >= 2500000:
+            raise SignalError("Unexpected scene marker offsets.")
+        raw.seek(offset - 1)
+        if raw.read(1) != b"\n":
+            raise SignalError("Scene markers do not match the recording.")
+        chunk = raw.read(length)
+        end_line = raw.readline(MAX_LINE + 1)
+        if len(chunk) != length or not chunk.endswith(b"\n") or not end_line:
+            raise SignalError("Scene markers do not match the recording.")
+        last_end = raw.tell()
+        data = parse(chunk.splitlines() + [end_line])
+        for event, row in [(start, data[0]), (stop, data[-1])]:
+            if (
+                event.get("board_index"),
+                event.get("eeg_unix"),
+                event.get("marker"),
+            ) != tuple(row[[0, 9, 10]].tolist()):
+                raise SignalError("Scene markers do not match the recording.")
+        j = (len(data) - 1 - SAMPLES) // 2
+        if j >= 0:
+            window = Window(data[j : j + SAMPLES].copy(), mode, n)
             if not window.issues():
-                result[n] = window
+                result.windows[n] = window
+                if n in ratings:
+                    result.ratings[n] = ratings[n]
+    return result
+
+
+def load_session(folder, root=ROOT):
+    # Only the operator's configured session may reference a local file.
+    events = _read_events((folder / "events.jsonl").read_bytes())
+    path = Path(events[0]["raw"]).resolve()
+    if not path.is_relative_to(root.resolve()) or not path.match("OpenBCI-RAW*.txt"):
+        raise SignalError("Unexpected recording location.")
+    with path.open("rb") as raw:
+        recording = _marked_windows(raw, events, "replay")
+        raw.seek(0)
+        recording.digest = hashlib.file_digest(raw, "sha256").digest()
+    return recording
+
+
+def replay(folder, root=ROOT):
+    return load_session(folder, root).windows
+
+
+def upload_recording(raw: io.BytesIO, events: bytes, recorded: Recording):
+    """Parse only the provided bytes. Ignore all paths in uploaded JSON."""
+    raw.seek(0)
+    if events:
+        result = _marked_windows(raw, _read_events(events), "upload")
+    elif (
+        recorded.digest and hashlib.sha256(raw.getbuffer()).digest() == recorded.digest
+    ):
+        # A byte-identical copy already has verified offsets and matching responses.
+        result = Recording(
+            windows={
+                n: Window(w.data, "upload", n) for n, w in recorded.windows.items()
+            },
+            ratings=recorded.ratings,
+            total=recorded.total,
+            marked=True,
+        )
+    else:
+        header(raw)
+        result = Recording()
+        rows = iter(lambda: raw.readline(MAX_LINE + 1), b"")
+        while lines := list(itertools.islice(rows, SAMPLES)):
+            if len(lines) < SAMPLES:
+                break
+            result.total += 1
+            window = Window(parse(lines), "upload", result.total)
+            if not window.issues():
+                result.windows[result.total] = window
+    if not result.windows:
+        raise SignalError(
+            "No complete eight-second windows passed the Cyton signal checks."
+        )
     return result

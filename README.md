@@ -2,7 +2,9 @@
 
 A research project testing whether a robot can learn to respond to someone else's distress. The spiking circuit chooses an action. A separate application can use Mazed to express it.
 
-**[Run the EEG-to-voice demo](docs/eeg-stage.md)** to turn a recorded Cyton scene into a spoken reply from Sophie through Mazed Percept-1. The demo shows the waveforms, simulated spikes and votes that selected the behavior. It runs locally and uses no ratings. Live Cyton is a separate experimental input.
+**[Watch the demo](https://youtube.com/shorts/q6grxS3aTek) · [Run the EEG-to-voice app](docs/eeg-stage.md)**
+
+Choose **Experiment dataset**, **Upload EEG** (Cyton TXT with optional `events.jsonl`) or the experimental **Live Cyton** input. Press **Start** to follow eight seconds of EEG through UBM Tiny, the spiking circuit and the vote that guides Sophie's Mazed reply. Open **Agent architecture** for the full pipeline. The app displays any available self-ratings alongside simulated calm and distress. Only EEG drives the decision.
 
 The **v4 adaptive circuit** simulates 300 cells with branching dendrites, voltage-gated ion channels, delayed axons and local ATP production and use. The base calibration uses public EEG to set two synaptic decay parameters. The optional [eight-channel EEG adapter](docs/public-adapter.md) also trains connections between simulated neurons. The [public emotion experiment](#can-recorded-empathic-pain-change-the-robots-behavior) drives a simulated response from EEG alone. The separate interactive voice service continues to use explicit ratings.
 
@@ -11,6 +13,10 @@ The **v4 adaptive circuit** simulates 300 cells with branching dendrites, voltag
 [Inside one neuron](#inside-one-neuron) · [Circuit](#inside-the-adaptive-circuit) · [Public EEG calibration](#train-the-eeg-projection-and-calibrate-the-circuit) · [Run the service](#adaptive-brain-service) · [Behavior test](#learning-in-a-scripted-world)
 
 ## Inside one neuron
+
+![Illustration of the dendrites, cell body and axon of a neuron](mazed/brain3d/neuron.png)
+
+The illustration shows the parts of a neuron. The diagram below shows which of those parts the code simulates.
 
 ```mermaid
 flowchart LR

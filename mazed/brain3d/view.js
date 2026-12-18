@@ -23,22 +23,31 @@ const windowMs = 25;
 const replayMs = 5100;
 const cells = Array(count).fill(null);
 const bases = Array(count).fill(null);
+const calm = new THREE.Color(0x007269);
+const distress = new THREE.Color(0xf34d42);
+const highlight = new THREE.Color(0xabeee2);
+// eeg.adapter.BANKS contains two banks of 24 excitatory cells. The fifth
+// cell in each group of five is inhibitory and belongs to neither bank.
+const bankTints = Array.from({ length: count }, (_, i) => {
+    if (i < 80 || i >= 140 || i % 5 === 4) return null;
+    return i < 110 ? calm : distress;
+});
 const scene = new THREE.Scene();
 const camera = new THREE.OrthographicCamera(-2, 2, 1.6, -1.6, 0.1, 50);
 camera.position.set(3.2, 5.2, 7.2);
 camera.lookAt(0, 0, 0);
 const pivot = new THREE.Group();
 scene.add(pivot);
-scene.add(new THREE.HemisphereLight(0xe1f3df, 0x314b39, 2.5));
+scene.add(new THREE.HemisphereLight(0xf3fffb, 0x274445, 1.65));
 
 function light(color, strength, x, y, z) {
     const lamp = new THREE.DirectionalLight(color, strength);
     lamp.position.set(x, y, z);
     scene.add(lamp);
 }
-light(0xe4f1d8, 3.2, 4, 5, 6);
-light(0x9ccdaf, 2.0, -5, 0, -4);
-light(0xcbe5cc, 2.2, -3, 5, -2);
+light(0xfff8ec, 3.1, 4, 5, 6);
+light(0x78ccbe, 2.4, -5, 0, -4);
+light(0xe2fcff, 2.6, -3, 5, -2);
 
 let renderer;
 let glows;
@@ -74,7 +83,7 @@ function makeGlows() {
         const point = cell.getWorldPosition(new THREE.Vector3());
         pivot.worldToLocal(point);
         positions.set(point.toArray(), index * 3);
-        colors.set(bases[index].clone().lerp(new THREE.Color(0xe5ffe2), 0.5).toArray(), index * 3);
+        colors.set((bankTints[index] || highlight).toArray(), index * 3);
     });
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute('tint', new THREE.BufferAttribute(colors, 3));
@@ -83,7 +92,8 @@ function makeGlows() {
         transparent: true,
         depthWrite: false,
         depthTest: false,
-        blending: THREE.AdditiveBlending,
+        // Alpha compositing keeps saturated pulses legible against white.
+        blending: THREE.NormalBlending,
         uniforms: { pixelRatio: { value: renderer.getPixelRatio() } },
         vertexShader: `
             attribute vec3 tint;
@@ -95,7 +105,7 @@ function makeGlows() {
                 vTint = tint;
                 vActivity = activity;
                 gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-                gl_PointSize = (8.0 + 26.0 * activity) * pixelRatio;
+                gl_PointSize = (10.0 + 20.0 * activity) * pixelRatio;
             }
         `,
         fragmentShader: `
@@ -103,8 +113,9 @@ function makeGlows() {
             varying float vActivity;
             void main() {
                 float radius = length(gl_PointCoord - 0.5) * 2.0;
-                float glow = exp(-radius * radius * 9.0) * (1.0 - smoothstep(0.7, 1.0, radius));
-                gl_FragColor = vec4(vTint, glow * vActivity * 0.9);
+                float glow = exp(-radius * radius * 5.0) * (1.0 - smoothstep(0.7, 1.0, radius));
+                gl_FragColor = vec4(vTint, glow * vActivity);
+                #include <colorspace_fragment>
             }
         `,
     });
@@ -116,13 +127,14 @@ function makeGlows() {
 function setActivity(values, elapsed, complete = false) {
     if (!ready) return;
     const glow = glows.geometry.getAttribute('activity');
-    const white = new THREE.Color(0xf1ffed);
     cells.forEach((cell, index) => {
         const intensity = Math.min(1, values[index] / (complete ? 30 : 3));
-        cell.material.color.copy(bases[index]).lerp(white, intensity * 0.8);
-        cell.material.emissive.copy(bases[index]).lerp(white, intensity * 0.75);
-        cell.material.emissiveIntensity = 0.12 + intensity * 2.8;
-        glow.setX(index, intensity);
+        const tint = bankTints[index];
+        const strength = tint ? Math.sqrt(intensity) : intensity * 0.55;
+        cell.material.color.copy(bases[index]).lerp(tint || highlight, strength);
+        cell.material.emissive.copy(tint || highlight);
+        cell.material.emissiveIntensity = strength * 0.8;
+        glow.setX(index, strength);
     });
     glow.needsUpdate = true;
     for (const group of groups) {
@@ -131,7 +143,6 @@ function setActivity(values, elapsed, complete = false) {
         const rate = spikes * 1000 / ((group.end - group.start) * elapsed);
         const row = document.querySelector('[data-population="' + group.key + '"]');
         row.querySelector('b').textContent = decision ? rate.toFixed(1) + ' Hz' : '–';
-        row.querySelector('i').style.width = Math.min(100, rate / 70 * 100) + '%';
     }
 }
 
@@ -149,6 +160,7 @@ function finishPlayback() {
     time.textContent = '700 / 700 ms';
     progress.value = 700;
     setActivity(totals, duration, true);
+    window.dispatchEvent(new CustomEvent('spike-frame', { detail: duration }));
     window.dispatchEvent(new CustomEvent('brain-playback-finished'));
 }
 
@@ -180,9 +192,9 @@ function applyDecision(value) {
 function frame(now) {
     requestAnimationFrame(frame);
     if (!ready || !renderer || document.hidden) return;
-    if (!dragging && !motion && canvas.closest('.step').classList.contains('active')) pivot.rotation.y += 0.0014;
+    if (!dragging && !motion && canvas.closest('.step.active')) pivot.rotation.y += 0.0014;
     if (began !== null) {
-        const elapsed = Math.min(duration, (now - began) * duration / replayMs);
+        const elapsed = Math.max(0, Math.min(duration, (now - began) * duration / replayMs));
         if (elapsed >= duration) {
             finishPlayback();
         } else {
@@ -190,6 +202,7 @@ function frame(now) {
             if (bin !== previousBin) {
                 previousBin = bin;
                 setActivity(bins[bin], windowMs);
+                window.dispatchEvent(new CustomEvent('spike-frame', { detail: bin * windowMs }));
             }
             phase.textContent = elapsed < 300 ? 'EEG sensory drive' : 'Action selection';
             time.textContent = Math.floor(elapsed) + ' / 700 ms';
@@ -205,27 +218,27 @@ async function initialize() {
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderer.setClearColor(0x000000, 0);
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.2;
+        renderer.toneMappingExposure = 1.0;
         const gltf = await new GLTFLoader().loadAsync('/brain3d/robot-brain.glb');
         pivot.add(gltf.scene);
         gltf.scene.traverse(obj => {
             if (!obj.isMesh) return;
             if (obj.name.startsWith('cortex_')) {
                 obj.material = obj.material.clone();
-                obj.material.color.set(0x8caa91);
-                obj.material.metalness = 0.12;
+                obj.material.color.set(0x6da9a0);
+                obj.material.metalness = 0.18;
                 obj.material.transparent = true;
-                obj.material.opacity = 0.28;
+                obj.material.opacity = 0.24;
                 obj.material.depthWrite = false;
                 obj.renderOrder = 10;
             }
             if (/^(gyri_|dendrites|excitatory_synapses|inhibitory_synapses)/.test(obj.name)) {
                 obj.material = obj.material.clone();
-                obj.material.color.set(obj.name.startsWith('gyri_') ? 0x65836c : 0x526c58);
+                obj.material.color.set(obj.name.startsWith('gyri_') ? 0x2d6861 : 0x305954);
                 obj.material.emissive.set(0x000000);
                 obj.material.metalness = 0.24;
                 obj.material.transparent = true;
-                obj.material.opacity = obj.name.startsWith('gyri_') ? 0.62 : 0.44;
+                obj.material.opacity = obj.name.startsWith('gyri_') ? 0.72 : 0.42;
                 obj.material.depthWrite = false;
             }
             const match = /^cell_(\d{3})$/.exec(obj.name);
@@ -233,7 +246,7 @@ async function initialize() {
             const i = Number(match[1]);
             obj.material = obj.material.clone();
             obj.material.metalness = 0.18;
-            const tones = [0x9ba78f, 0xa2c8a9, 0xaed1b4, 0x8fa792, 0x8ca9a2, 0xe2dfb6, 0xc3debd];
+            const tones = [0x415c64, 0x438277, 0x547d78, 0x598f89, 0x395960, 0xbe9561, 0x6da699];
             obj.material.color.set(tones[groups.findIndex(group => i >= group.start && i < group.end)]);
             bases[i] = obj.material.color.clone();
             cells[i] = obj;
