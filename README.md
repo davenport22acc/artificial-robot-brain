@@ -294,11 +294,10 @@ Authenticate requests with `Authorization: Bearer <BRAIN_TOKEN>`. The [HTTP cont
 | `POST /outcome` | Send `{"decision_id":"<id>","after":0.3}` following a second measurement. Returns both errors, reward, modulation and synaptic change. Send `null` for the value of `after` if no measurement is available. |
 | `GET /state` | Read rates, energy, fatigue, coupling, pending ID and model version. V3 and v4 report reserve and depleted cell count under `metabolism`. V4 adds mean ATP concentration, production and pump consumption. |
 | `POST /coupling` | Send `{"value":0}` to disable coupling or a value up to 1 to restore it between decisions. |
-
 | `GET /activity?after_ms=` | Spike windows since that simulated time, for the live screen. |
 | `POST /compare` | Run the same distress with coupling at 0 and at 1. Does not change the robot. |
 
-The [demo screen](web/index.html) is served at `/`. It shows the loaded model version and v4 mean cellular ATP. Bind the token-free demo to loopback only.
+The stage page is [demo.html](web/demo.html), and the steps are in the [demo runbook](docs/demo-runbook.md). The lab screen at `/` shows the loaded model version and, on v4, mean cellular ATP. Bind the token-free demo to loopback only. For a local demo without a token:
 
 ```powershell
 $env:DEMO_NO_AUTH = "1"
