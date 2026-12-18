@@ -8,7 +8,7 @@ from .neurons import Neurons
 COST = {"listen": 0.0, "offer_help": 0.04, "recharge": -0.15}
 
 
-class Brain:
+class SpikingCore:
     def __init__(self, seed=7, coupling=1.0, energy=0.85):
         if not (0 <= coupling <= 1 and 0 <= energy <= 1):
             raise ValueError("coupling and energy must be in [0, 1]")
@@ -21,12 +21,17 @@ class Brain:
         self.eligibility = None
         self.rates = {}
 
-    def simulate(self, duration, distress=0.0, modulation=0.0, record=False):
+    def drive(self, distress, modulation):
         drive = np.full(N, 4.2)
         drive[POPULATIONS["body"]] = 1.0 + 20 * (1 - self.energy)
         drive[POPULATIONS["social"]] = 1.0 + 21 * distress
         drive[POPULATIONS["modulation"]] += 20 * modulation
-        drive[ACTIONS["listen"]] += 8.5
+        return drive
+
+    def simulate(self, duration, distress=0.0, modulation=0.0, record=False):
+        if duration < 1 or not 0 <= distress <= 1 or not 0 <= modulation <= 1:
+            raise ValueError("Invalid simulation window or input")
+        drive = self.drive(distress, modulation)
         spikes = np.empty((duration, N), dtype=bool)
         trace = {}
         if record:
@@ -52,14 +57,7 @@ class Brain:
             trace["proxy"] = (trace["exc"] + trace["inh"])[:, ~INHIBITORY].mean(axis=1)
         return spikes, trace
 
-    def observe(self, distress, record=False):
-        if not 0 <= distress <= 1:
-            raise ValueError("distress must be in [0, 1]")
-        spikes, trace = self.simulate(400, distress=distress, record=record)
-        choices = [a for a in ACTIONS if COST[a] <= self.energy]
-        action = max(choices, key=self.rates.get)
-        self.last_action = action
-        self.energy = min(1.0, self.energy - COST[action])
+    def mark(self, spikes, action):
         # Credit memory spikes that preceded the selected action's spikes.
         pre = np.zeros(len(MEMORY))
         target = ACTIONS[action]
@@ -71,18 +69,12 @@ class Brain:
             pre *= 0.95
             pre += row[MEMORY]
         self.eligibility = np.minimum(eligibility / 12, 1.0)
-        return self.state(), trace
 
-    def feedback(self, reward):
-        if not -1 <= reward <= 1:
-            raise ValueError("reward must be in [-1, 1]")
-        if self.eligibility is None:
-            raise ValueError("no pending decision")
-        self.simulate(120, modulation=abs(reward))
+    def reinforce(self, reward, gain=0.45):
         gate = min(self.rates["modulation"] / 50, 1)
         target = ACTIONS[self.last_action]
         previous = self.weights[MEMORY, target]
-        delta = 0.45 * reward * gate * self.eligibility
+        delta = gain * reward * gate * self.eligibility
         updated = np.where(previous > 0, np.clip(previous + delta, 0.1, 4), 0)
         self.weights[MEMORY, target] = updated
         self.eligibility = None
@@ -96,3 +88,31 @@ class Brain:
             "rates_hz": self.rates,
             "feedback_pending": self.eligibility is not None,
         }
+
+
+class Brain(SpikingCore):
+    """Original explicit-feedback baseline."""
+
+    def drive(self, distress, modulation):
+        drive = super().drive(distress, modulation)
+        drive[ACTIONS["listen"]] += 8.5
+        return drive
+
+    def observe(self, distress, record=False):
+        if not 0 <= distress <= 1:
+            raise ValueError("distress must be in [0, 1]")
+        spikes, trace = self.simulate(400, distress=distress, record=record)
+        choices = [a for a in ACTIONS if COST[a] <= self.energy]
+        action = max(choices, key=self.rates.get)
+        self.last_action = action
+        self.energy = min(1.0, self.energy - COST[action])
+        self.mark(spikes, action)
+        return self.state(), trace
+
+    def feedback(self, reward):
+        if not -1 <= reward <= 1:
+            raise ValueError("reward must be in [-1, 1]")
+        if self.eligibility is None:
+            raise ValueError("no pending decision")
+        self.simulate(120, modulation=abs(reward))
+        return self.reinforce(reward)

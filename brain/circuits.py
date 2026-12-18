@@ -50,3 +50,15 @@ def connect(rng, coupling):
                 project(src, dst, -3.2, 0.9)
     np.fill_diagonal(w, 0)
     return w
+
+
+def balance_actions(weights):
+    """Copy one sampled bank to all three options, eliminating action-specific priors."""
+    reference = ACTIONS["listen"]
+    local = weights[reference, reference].copy()
+    lateral = weights[reference, ACTIONS["offer_help"]].copy()
+    incoming = weights[: OUTPUT.start, reference].copy()
+    for target in ACTIONS.values():
+        weights[: OUTPUT.start, target] = incoming
+        for source in ACTIONS.values():
+            weights[source, target] = local if source == target else lateral

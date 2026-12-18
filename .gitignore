@@ -12,3 +12,7 @@ data/
 *.csv
 *.log
 docs/architecture.png
+OpenBCI-RAW*.txt
+*.npy
+*.fif
+*.safetensors

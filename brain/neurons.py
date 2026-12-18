@@ -6,6 +6,8 @@ import numpy as np
 class Neurons:
     def __init__(self, inhibitory, rng):
         self.inhibitory = inhibitory
+        self.exc_decay = 0.82
+        self.inh_decay = 0.88
         n = len(inhibitory)
         self.a = np.where(inhibitory, 0.1, 0.02)
         self.d = np.where(inhibitory, 2.0, 8.0)
@@ -24,8 +26,8 @@ class Neurons:
         fired = v >= 30
         v[fired] = -65
         u[fired] += self.d[fired]
-        self.exc *= 0.82
-        self.inh *= 0.88
+        self.exc *= self.exc_decay
+        self.inh *= self.inh_decay
         if fired.any():
             self.exc += weights[fired & ~self.inhibitory].sum(axis=0)
             self.inh += weights[fired & self.inhibitory].sum(axis=0)
