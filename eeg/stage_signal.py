@@ -15,6 +15,7 @@ from .features import SITES, spectrum
 
 SAMPLES = 2000
 ROOT = Path.home() / "Documents/OpenBCI_GUI/Recordings"
+SCREENED = Path(__file__).resolve().parents[1] / "datasets" / "cyton-screened"
 MAX_RAW_BYTES = 128 * 1024**2
 MAX_EVENT_BYTES = 1024**2
 MAX_LINE = 4096
@@ -164,6 +165,8 @@ class Recording:
     def recorded_date(self):
         if self.windows:
             first = next(iter(self.windows.values()))
+            if first.data[0, 9] < 86400:  # Relative clock in the shared clips.
+                return None
             try:
                 return datetime.fromtimestamp(first.data[0, 9]).date().isoformat()
             except (OSError, OverflowError, ValueError):
@@ -280,6 +283,16 @@ def load_session(folder, root=ROOT):
 
 def replay(folder, root=ROOT):
     return load_session(folder, root).windows
+
+
+def load_screened():
+    """Read the released clips without consulting participant paths."""
+    events = _read_events((SCREENED / "events.jsonl").read_bytes())
+    with (SCREENED / "recording.txt").open("rb") as raw:
+        recording = _marked_windows(raw, events, "replay")
+        raw.seek(0)
+        recording.digest = hashlib.file_digest(raw, "sha256").digest()
+    return recording
 
 
 def upload_recording(raw: io.BytesIO, events: bytes, recorded: Recording):

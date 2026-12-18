@@ -8,7 +8,7 @@ Choose one source, select a screened scene or window if available, then press **
 
 | Input | What to provide |
 | --- | --- |
-| **Experiment dataset** | Select a scene from the local Empathy Lab session configured at startup. The repository excludes personal recordings. |
+| **Experiment dataset** | Select one of the [11 released scenes](../datasets/cyton-screened) or use your own session via `EEG_DEMO_SESSION`. |
 | **Upload EEG** | Choose an original OpenBCI GUI Cyton TXT file (8 channels, 250 Hz, up to 128 MiB). Optionally add its matching Empathy Lab `events.jsonl` (up to 1 MiB) for scene markers and self-ratings. |
 | **Live Cyton** | Start the data stream and TXT recording in OpenBCI GUI. Each decision reads the latest eight seconds from disk. Wait for eight new seconds before repeating. This input is experimental and awaits hardware verification. |
 
@@ -18,7 +18,7 @@ For marked recordings, the app verifies scene and ratings markers against the ra
 
 1. Prepare the [core and EEG environments](public-adapter.md#reproduce-from-the-repository-root). Put the pinned [UBM Tiny](https://huggingface.co/facebook/universal-brain-tiny/tree/ac2d45b0aa5da5dd93c96b5ae90b2204d1b9a769) `config.json` and `model.safetensors` in `data/tiny/` and build the [balanced public emotion checkpoints](emotion.md#reproduce). The encoder verifies the local files and runs offline. Set `EEG_PYTHON` to override the default interpreter in `data/eeg-env`.
 2. For fresh speech, set `MAZED_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` in the server environment or ignored root `.env.local`. Sophie receives a fixed instruction for the winning action via LiveKit. EEG, self-ratings and scene text stay local. The app publishes no microphone or camera track.
-3. From the repository root in PowerShell, install dependencies and start the server. Uncomment the optional line for **Experiment dataset**. That folder must contain `events.jsonl` from protocol `de-personal-02` referencing the original TXT under `Documents/OpenBCI_GUI/Recordings`.
+3. From the repository root in PowerShell, install dependencies and start the server. Leave the optional line commented for the bundled experiment. For a private session, point it to the folder containing `events.jsonl` from protocol `de-personal-02` referencing the original TXT under `Documents/OpenBCI_GUI/Recordings`.
 
 ```powershell
 .\.venv\Scripts\python -m pip install -r requirements-voice.txt

@@ -127,8 +127,15 @@ class EncoderProcess:
     async def close(self):
         self.ready = False
         if self.proc and self.proc.returncode is None:
-            self.proc.terminate()
-            await self.proc.wait()
+            # On Windows the venv launcher can exit while the interpreter
+            # still waits for input. Send EOF to the encoder before waiting.
+            self.proc.stdin.close()
+            try:
+                await asyncio.wait_for(self.proc.wait(), timeout=12)
+            except TimeoutError:
+                if self.proc.returncode is None:
+                    self.proc.kill()
+                await asyncio.wait_for(self.proc.wait(), timeout=5)
 
 
 class Circuit:

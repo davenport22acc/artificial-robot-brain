@@ -21,6 +21,7 @@ from eeg.stage_signal import (
     Recording,
     SignalError,
     live,
+    load_screened,
     load_session,
     upload_recording,
 )
@@ -100,7 +101,7 @@ def create_app():
         if (audio / (a + ".wav")).is_file() and (audio / (a + ".json")).is_file()
     ]
     session = os.getenv("EEG_DEMO_SESSION")
-    recorded = load_session(Path(session)) if session else Recording()
+    recorded = load_session(Path(session)) if session else load_screened()
     uploaded = None
     encoder = EncoderProcess()
     lock = asyncio.Lock()

@@ -1,0 +1,34 @@
+{"protocol": "de-personal-02"}
+{"event": "confirmed", "kind": "scene", "source_trial": 7, "raw_offset": 425, "board_index": 98, "eeg_unix": 0.0, "marker": 1}
+{"event": "confirmed", "kind": "ratings", "source_trial": 7, "raw_offset": 363387, "board_index": 50, "eeg_unix": 8.0, "marker": 2}
+{"event": "response", "trial": 7, "distress": 7, "concern": 9, "help": 10}
+{"event": "confirmed", "kind": "scene", "source_trial": 9, "raw_offset": 363438, "board_index": 149, "eeg_unix": 8.004, "marker": 1}
+{"event": "confirmed", "kind": "ratings", "source_trial": 9, "raw_offset": 727844, "board_index": 101, "eeg_unix": 16.004, "marker": 2}
+{"event": "response", "trial": 9, "distress": 0, "concern": 4, "help": 3}
+{"event": "confirmed", "kind": "scene", "source_trial": 10, "raw_offset": 727899, "board_index": 178, "eeg_unix": 16.008, "marker": 1}
+{"event": "confirmed", "kind": "ratings", "source_trial": 10, "raw_offset": 1092061, "board_index": 130, "eeg_unix": 24.008, "marker": 2}
+{"event": "response", "trial": 10, "distress": 6, "concern": 9, "help": 9}
+{"event": "confirmed", "kind": "scene", "source_trial": 11, "raw_offset": 1092116, "board_index": 91, "eeg_unix": 24.012, "marker": 1}
+{"event": "confirmed", "kind": "ratings", "source_trial": 11, "raw_offset": 1454217, "board_index": 43, "eeg_unix": 32.012, "marker": 2}
+{"event": "response", "trial": 11, "distress": 0, "concern": 0, "help": 0}
+{"event": "confirmed", "kind": "scene", "source_trial": 12, "raw_offset": 1454271, "board_index": 126, "eeg_unix": 32.016, "marker": 1}
+{"event": "confirmed", "kind": "ratings", "source_trial": 12, "raw_offset": 1816106, "board_index": 78, "eeg_unix": 40.016, "marker": 2}
+{"event": "response", "trial": 12, "distress": 6, "concern": 4, "help": 7}
+{"event": "confirmed", "kind": "scene", "source_trial": 14, "raw_offset": 1816160, "board_index": 170, "eeg_unix": 40.02, "marker": 1}
+{"event": "confirmed", "kind": "ratings", "source_trial": 14, "raw_offset": 2177950, "board_index": 122, "eeg_unix": 48.02, "marker": 2}
+{"event": "response", "trial": 14, "distress": 0, "concern": 7, "help": 3}
+{"event": "confirmed", "kind": "scene", "source_trial": 15, "raw_offset": 2178004, "board_index": 213, "eeg_unix": 48.024, "marker": 1}
+{"event": "confirmed", "kind": "ratings", "source_trial": 15, "raw_offset": 2539722, "board_index": 165, "eeg_unix": 56.024, "marker": 2}
+{"event": "response", "trial": 15, "distress": 4, "concern": 8, "help": 8}
+{"event": "confirmed", "kind": "scene", "source_trial": 16, "raw_offset": 2539777, "board_index": 121, "eeg_unix": 56.028, "marker": 1}
+{"event": "confirmed", "kind": "ratings", "source_trial": 16, "raw_offset": 2901588, "board_index": 73, "eeg_unix": 64.028, "marker": 2}
+{"event": "response", "trial": 16, "distress": 0, "concern": 2, "help": 4}
+{"event": "confirmed", "kind": "scene", "source_trial": 17, "raw_offset": 2901642, "board_index": 77, "eeg_unix": 64.032, "marker": 1}
+{"event": "confirmed", "kind": "ratings", "source_trial": 17, "raw_offset": 3263494, "board_index": 29, "eeg_unix": 72.032, "marker": 2}
+{"event": "response", "trial": 17, "distress": 0, "concern": 6, "help": 1}
+{"event": "confirmed", "kind": "scene", "source_trial": 19, "raw_offset": 3263548, "board_index": 159, "eeg_unix": 72.036, "marker": 1}
+{"event": "confirmed", "kind": "ratings", "source_trial": 19, "raw_offset": 3625284, "board_index": 111, "eeg_unix": 80.036, "marker": 2}
+{"event": "response", "trial": 19, "distress": 3, "concern": 7, "help": 8}
+{"event": "confirmed", "kind": "scene", "source_trial": 20, "raw_offset": 3625339, "board_index": 83, "eeg_unix": 80.04, "marker": 1}
+{"event": "confirmed", "kind": "ratings", "source_trial": 20, "raw_offset": 3986966, "board_index": 35, "eeg_unix": 88.04, "marker": 2}
+{"event": "response", "trial": 20, "distress": 0, "concern": 0, "help": 0}
