@@ -50,6 +50,15 @@ class Controller:
         with self.lock:
             return {**self.brain.state(), "decision_id": self.decision_id}
 
+    def trace(self):
+        with self.lock:
+            return self.brain.trace()
+
+    def set_coupling(self, value: float):
+        with self.lock:
+            self.brain.set_coupling(value)
+            return {"coupling": self.brain.coupling}
+
     def feedback(self, decision_id: str, reward: float):
         with self.lock:
             if not self.decision_id or decision_id != self.decision_id:

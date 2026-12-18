@@ -1,6 +1,6 @@
 # Sophie and the shared v4 brain
 
-Run [mazed.v4](../mazed/v4.py) instead of the legacy worker for a single-speaker demo. The [stage page](../web/demo.html) and the voice worker use one brain service. The microphone lobby on the separate Sophie branch dispatches the same LiveKit agent name, `robot-brain`. Only run one worker with this name on the project during the demo.
+Run [mazed.v4](../mazed/v4.py) for a single-speaker demo. The [stage page](../web/demo.html) and the voice worker use one brain service. The [microphone lobby](../voice/README.md) dispatches the same LiveKit agent name, `robot-brain`. Only run one worker with this name on the project during the demo.
 
 ## Check without a microphone
 

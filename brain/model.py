@@ -118,6 +118,27 @@ class SpikingCore:
 class Brain(SpikingCore):
     """Original explicit-feedback baseline."""
 
+    def __init__(self, seed=7, coupling=1.0, energy=0.85, *, cell_type=Neurons):
+        # Keep the original social wiring even if the first observation is uncoupled.
+        super().__init__(seed, 1.0, energy, cell_type=cell_type)
+        social, affect = POPULATIONS["social"], POPULATIONS["affect"]
+        self._social_affect = self.weights[social, affect].copy()
+        self.set_coupling(coupling)
+        self.last_spikes = None
+        self.window_start_ms = None
+
+    def set_coupling(self, value):
+        if isinstance(value, (bool, np.bool_)) or not isinstance(
+            value, (int, float, np.floating)
+        ):
+            raise TypeError("coupling must be a number in [0, 1]")
+        value = float(value)
+        if not np.isfinite(value) or not 0.0 <= value <= 1.0:
+            raise ValueError("coupling must be in [0, 1]")
+        social, affect = POPULATIONS["social"], POPULATIONS["affect"]
+        self.weights[social, affect] = self._social_affect * value
+        self.coupling = value
+
     def drive(self, distress, modulation):
         drive = super().drive(distress, modulation)
         drive[ACTIONS["listen"]] += 8.5
@@ -127,6 +148,9 @@ class Brain(SpikingCore):
         if not 0 <= distress <= 1:
             raise ValueError("distress must be in [0, 1]")
         spikes, trace = self.simulate(400, distress=distress, record=record)
+        # Feedback advances last_window. The HTTP trace keeps the decision window.
+        self.last_spikes = spikes
+        self.window_start_ms = self.last_window[0] + 1
         choices = [a for a in ACTIONS if COST[a] <= self.energy]
         action = max(choices, key=self.rates.get)
         self.last_action = action
@@ -141,3 +165,32 @@ class Brain(SpikingCore):
             raise ValueError("no pending decision")
         self.simulate(120, modulation=abs(reward))
         return self.reinforce(reward)
+
+    def state(self):
+        return {**super().state(), "coupling": self.coupling}
+
+    def trace(self, bin_ms=20):
+        """Return the last observation with zero-based spike offsets and rates in Hz."""
+        if not isinstance(bin_ms, int) or isinstance(bin_ms, bool) or bin_ms < 1:
+            raise ValueError("bin_ms must be a positive integer")
+        groups = POPULATIONS | ACTIONS
+        spikes = self.last_spikes
+        result = {
+            "bin_ms": bin_ms,
+            "duration_ms": 0 if spikes is None else len(spikes),
+            "window_start_ms": self.window_start_ms,
+            "populations": {k: [s.start, s.stop] for k, s in POPULATIONS.items()},
+            "actions": {k: [s.start, s.stop] for k, s in ACTIONS.items()},
+            "inhibitory": np.flatnonzero(INHIBITORY).tolist(),
+            "rates_hz": {name: [] for name in groups},
+            "spikes": [],
+            "coupling": self.coupling,
+        }
+        if spikes is not None:
+            result["spikes"] = np.argwhere(spikes).tolist()
+            for start in range(0, len(spikes), bin_ms):
+                window = spikes[start : start + bin_ms]
+                for name, group in groups.items():
+                    rate = round(float(window[:, group].mean()) * 1000, 3)
+                    result["rates_hz"][name].append(rate)
+        return result
