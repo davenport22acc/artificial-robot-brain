@@ -29,8 +29,8 @@ def configure(brain, path, embedding=None):
     with np.load(path, allow_pickle=False) as data:
         if int(data.get("version", 2)) != brain.version:
             raise ValueError("Calibration and neuron model versions must match")
-        if brain.version == 3 and str(data.get("source", "")) != "public":
-            raise ValueError("V3 requires a public EEG calibration")
+        if brain.version >= 3 and str(data.get("source", "")) != "public":
+            raise ValueError("V3 and V4 require a public EEG calibration")
         if embedding is None:
             decay = data["decay"]
         else:
@@ -47,15 +47,15 @@ def configure(brain, path, embedding=None):
         brain.cells.exc_decay, brain.cells.inh_decay = map(float, decay)
 
 
-def profile(seed, decay, version=3):
+def profile(seed, decay, version=4):
     brain = AdaptiveBrain(seed=seed, version=version)
     brain.cells.exc_decay, brain.cells.inh_decay = decay
     brain.simulate(1000)
-    _, trace = brain.simulate(8000, record=True)
+    _, trace = brain.simulate(8000, record="proxy" if version == 4 else True)
     return spectrum(trace["proxy"].astype(float), 1000)[0]
 
 
-def calibrate(folder, version=3, personal=False):
+def calibrate(folder, version=4, personal=False):
     if personal and version != 2:
         raise ValueError(
             "Personal calibration is available only in the legacy v2 pipeline"
@@ -68,7 +68,7 @@ def calibrate(folder, version=3, personal=False):
         if stage == "personal" and not path.exists():
             break
         with np.load(path, allow_pickle=False) as data:
-            if version == 3 and str(data.get("source", "")) != "public":
+            if version >= 3 and str(data.get("source", "")) != "public":
                 raise ValueError("Regenerate the public projection with eeg.train")
             # Select with training predictions only, then evaluate on an unseen noise seed.
             decay = match(data["predictions"], library, GRID).mean(0)
@@ -97,7 +97,7 @@ def calibrate(folder, version=3, personal=False):
             )
 
 
-def compare(folder, version=3, personal=False):
+def compare(folder, version=4, personal=False):
     """Fixed-seed sensitivity check against the same held-out profile."""
     with np.load(folder / "public_circuit.npz", allow_pickle=False) as d:
         target = d["test_target"]
@@ -118,9 +118,9 @@ def compare(folder, version=3, personal=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--out", type=Path, default=Path("data/public-v3"))
+    parser.add_argument("--out", type=Path, default=Path("data/public-v4"))
     parser.add_argument("--compare", action="store_true")
-    parser.add_argument("--version", type=int, choices=(2, 3), default=3)
+    parser.add_argument("--version", type=int, choices=(2, 3, 4), default=4)
     parser.add_argument(
         "--personal",
         action="store_true",

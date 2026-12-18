@@ -11,6 +11,7 @@ import numpy as np
 
 from eeg.calibrate import configure
 
+from .biophysics import POOL
 from .homeostasis import AdaptiveBrain
 
 
@@ -56,7 +57,7 @@ def save(brain, path):
 def load(path):
     with np.load(path, allow_pickle=False) as data:
         meta = json.loads(str(data["metadata"]))
-        if meta["version"] not in (2, 3):
+        if meta["version"] not in (2, 3, 4):
             raise ValueError("Incompatible checkpoint")
         brain = AdaptiveBrain(
             version=meta["version"],
@@ -73,13 +74,22 @@ def load(path):
             value = data[key]
             if value.shape != getattr(owner, key).shape or not np.isfinite(value).all():
                 raise ValueError(f"Invalid {key} in checkpoint")
-            if key == "reserve" and ((value < 0) | (value > 1)).any():
-                raise ValueError("Invalid cell reserve")
+            if (
+                key in ("reserve", "gates", "oxygen", "glucose")
+                and ((value < 0) | (value > 1)).any()
+            ):
+                raise ValueError(f"Invalid {key} range")
+            if key == "atp" and ((value < 0) | (value > POOL)).any():
+                raise ValueError("Invalid ATP pool")
+            if key == "sodium_load" and (value < 0).any():
+                raise ValueError("Negative excess sodium")
             if key == "refractory" and (
                 value.dtype.kind != "i" or ((value < 0) | (value > 2)).any()
             ):
                 raise ValueError("Invalid refractory timer")
             setattr(owner, key, value)
+        if brain.version == 4:
+            brain.cells.refresh_state()
         if brain.pending:
             brain.eligibility = data["eligibility"]
             if (

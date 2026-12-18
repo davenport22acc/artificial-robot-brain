@@ -1,3 +1,4 @@
 numpy>=2.2,<3
 mne==1.13.2
 universal-brain @ git+https://github.com/facebookresearch/universal-brain.git@8bb91c7dfe6336eb3839436aee4568d4b9bad0ed
+numba>=0.63,<1

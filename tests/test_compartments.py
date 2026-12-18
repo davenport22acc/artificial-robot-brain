@@ -87,11 +87,11 @@ def test_energy_is_local_and_controls_firing_and_recovery():
     assert not depleted.step(np.full(4, 120.0), w)[0]
 
 
-@pytest.mark.parametrize("version", [2, 3])
+@pytest.mark.parametrize("version", [2, 3, 4])
 def test_checkpoint_continuation_and_trace(tmp_path, version):
     b = AdaptiveBrain(seed=14, version=version)
     d, trace = b.observe(0.9, record=True)
-    if version == 3:
+    if version >= 3:
         assert b.cells.terminal_queue.any()
         assert abs(b.cells.reserve[0] - b.cells.reserve[40]) > 1e-4
         for field in ("distal", "proximal", "release", "reserve"):
@@ -112,7 +112,8 @@ def test_checkpoint_continuation_and_trace(tmp_path, version):
 
 
 @pytest.mark.parametrize(
-    "version,source", [(2, "public"), (3, "unknown"), (3, "personal")]
+    "version,source",
+    [(2, "public"), (3, "unknown"), (3, "personal"), (4, "personal"), (4, "unknown")],
 )
 def test_reject_incompatible_calibration(tmp_path, version, source):
     profile = tmp_path / "synthetic.npz"

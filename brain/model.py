@@ -37,20 +37,28 @@ class SpikingCore:
         trace = {}
         # Terminal events at the end of each step drive presynaptic learning.
         self.memory_events = np.empty((duration, len(MEMORY)))
-        if record:
+        proxy_only = record == "proxy"
+        if proxy_only:
+            trace["proxy"] = np.empty(duration, dtype=np.float32)
+        elif record:
             trace = {
-                k: np.empty((duration, N), dtype=np.float32)
+                k: np.empty((duration, *getattr(self.cells, k).shape), dtype=np.float32)
                 for k in ("exc", "inh", *self.cells.trace_fields)
             }
             trace["ms"] = self.ms + np.arange(1, duration + 1)
             trace["spikes"] = spikes
         for t in range(duration):
-            if record:
+            if proxy_only:
+                trace["proxy"][t] = (
+                    self.cells.exc.astype(np.float32)
+                    + self.cells.inh.astype(np.float32)
+                )[~INHIBITORY].mean()
+            elif record:
                 trace["exc"][t] = self.cells.exc
                 trace["inh"][t] = self.cells.inh
             spikes[t] = self.cells.step(drive + self.rng.normal(0, 2, N), self.weights)
             self.memory_events[t] = getattr(self.cells, "release", spikes[t])[MEMORY]
-            if record:
+            if record and not proxy_only:
                 for key in self.cells.trace_fields:
                     trace[key][t] = getattr(self.cells, key)
         self.ms += duration
@@ -59,7 +67,7 @@ class SpikingCore:
             k: round(float(spikes[:, group].mean() * 1000), 3)
             for k, group in (POPULATIONS | ACTIONS).items()
         }
-        if record:
+        if record and not proxy_only:
             trace["proxy"] = (trace["exc"] + trace["inh"])[:, ~INHIBITORY].mean(axis=1)
         return spikes, trace
 

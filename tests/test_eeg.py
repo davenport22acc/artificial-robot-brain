@@ -62,7 +62,7 @@ def test_simulation_interpolation_and_loading(tmp_path):
     path = tmp_path / "profile.npz"
     np.savez(
         path,
-        version=3,
+        version=4,
         source="public",
         decay=grid[1],
         library=library,

@@ -49,7 +49,7 @@ def create_app():
             "Set BRAIN_TOKEN first, or DEMO_NO_AUTH=1 for a demo bound to 127.0.0.1."
         )
     runtime = Runtime(
-        os.environ.get("BRAIN_PATH", "data/public-v3/robot.npz"),
+        os.environ.get("BRAIN_PATH", "data/public-v4/robot.npz"),
         os.environ.get("BRAIN_CALIBRATION"),
     )
 

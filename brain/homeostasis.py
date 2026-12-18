@@ -4,6 +4,7 @@ from uuid import uuid4
 
 import numpy as np
 
+from .biophysics import ConductanceNeurons
 from .circuits import ACTIONS, MEMORY, OUTPUT, POPULATIONS, balance_actions
 from .compartments import CompartmentNeurons
 from .model import COST, SpikingCore
@@ -23,14 +24,13 @@ class AdaptiveBrain(SpikingCore):
         fatigue=0.1,
         plastic=True,
         *,
-        version=3,
+        version=4,
     ):
-        if version not in (2, 3):
-            raise ValueError("Select adaptive circuit version 2 or 3")
+        cell_types = {2: Neurons, 3: CompartmentNeurons, 4: ConductanceNeurons}
+        if version not in cell_types:
+            raise ValueError("Select adaptive circuit version 2, 3 or 4")
         self.version = version
-        super().__init__(
-            seed, 1, energy, cell_type=CompartmentNeurons if version == 3 else Neurons
-        )
+        super().__init__(seed, 1, energy, cell_type=cell_types[version])
         if not 0 <= fatigue <= 1:
             raise ValueError("Invalid fatigue")
         self.fatigue = fatigue
@@ -48,7 +48,7 @@ class AdaptiveBrain(SpikingCore):
         self.weights[SOCIAL, AFFECT] = self.social_edges * value
 
     def drive(self, distress, modulation):
-        if self.version == 3:
+        if self.version >= 3:
             self.cells.supply = self.energy
         drive = super().drive(distress, modulation)
         drive[20:40] = 1 + 20 * self.fatigue
@@ -154,10 +154,21 @@ class AdaptiveBrain(SpikingCore):
             "version": self.version,
             "metabolism": {
                 "mean_reserve": float(self.cells.reserve.mean()),
+                **(
+                    {
+                        "mean_atp_mM": float(self.cells.atp.mean()),
+                        "mean_production_mM_ms": float(
+                            (self.cells.glycolysis + self.cells.oxidation).mean()
+                        ),
+                        "mean_pump_mM_ms": float(self.cells.pump.mean()),
+                    }
+                    if self.version == 4
+                    else {}
+                ),
                 "min_reserve": float(self.cells.reserve.min()),
                 "depleted_cells": int((self.cells.reserve < 0.05).sum()),
             }
-            if self.version == 3
+            if self.version >= 3
             else None,
             "fatigue": self.fatigue,
             "coupling": self.coupling,

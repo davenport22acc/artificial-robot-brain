@@ -178,7 +178,7 @@ footer input[type="range"] { flex: 0 1 280px; accent-color: var(--content); min-
 <header>
   <div class="brand">
     <h1>Artificial robot brain</h1>
-    <p>Version 3. Coupling adds their distress to the robot’s own error.</p>
+    <p><span id="modelVersion"></span> Coupling adds reported distress to the robot’s own error.</p>
   </div>
   <span class="clock" id="clock">0.0 s simulated</span>
   <span class="live" id="live"><i></i><span>Connecting</span></span>
@@ -236,8 +236,9 @@ footer input[type="range"] { flex: 0 1 280px; accent-color: var(--content); min-
       <div class="bars" id="pops"></div>
     </section>
     <section>
-      <h2>Robot battery and fatigue</h2>
+      <h2>Robot resources</h2>
       <div class="energy"><span>Battery</span><div class="meter"><i id="energyFill"></i></div><b id="energy">–</b></div>
+      <div class="energy" id="atpRow" style="display:none" title="Simulated mean cellular ATP, out of 3 mM"><span>ATP (mM)</span><div class="meter"><i id="atpFill" style="background:#58cfbc"></i></div><b id="atp">–</b></div>
       <div class="energy"><span>Fatigue</span><div class="meter"><i id="fatigueFill" style="background:#c39bf0"></i></div><b id="fatigue">–</b></div>
     </section>
     <section>
@@ -493,6 +494,13 @@ footer input[type="range"] { flex: 0 1 280px; accent-color: var(--content); min-
     $("lambda").textContent = value > 0 ? Number(value).toFixed(2) : "off";
   }
   function applyLive(s) {
+    $("modelVersion").textContent = "Version " + s.version + ".";
+    const atp = s.metabolism?.mean_atp_mM;
+    $("atpRow").style.display = Number.isFinite(atp) ? "grid" : "none";
+    if (Number.isFinite(atp)) {
+      $("atpFill").style.transform = "scaleX(" + (atp / 3).toFixed(4) + ")";
+      $("atp").textContent = atp.toFixed(3);
+    }
     setEnergy(s.energy);
     setFatigue(s.fatigue);
     showCoupling(s.coupling);

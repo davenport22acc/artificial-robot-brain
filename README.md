@@ -1,54 +1,64 @@
 # Artificial Robot Brain
 
-A research project to build a biologically inspired robot brain that develops empathy through experience. Mazed provides the conversational interface. Artificial neurons determine the robot's internal dynamics, action selection, and learning.
+A research project testing whether a robot can learn to respond to someone else's distress. The spiking circuit chooses an action. A separate application can use Mazed to express it.
 
-The **adaptive circuit (v3)** has 300 spiking neurons. Each has two dendritic branches, an adapting soma, an axon and a local energy reserve. The controller learns from changes in robot energy, fatigue and reported distress. V3 uses only public EEG for calibration. V2 keeps the original point cells, and v1 is the explicit-feedback baseline.
+The **v4 adaptive circuit** simulates 300 cells with branching dendrites, voltage-gated ion channels, delayed axons and local ATP production and use. Public EEG constrains two synaptic decay parameters. The behavior experiments supply a simulated distress score directly. They do not decode feelings from EEG.
 
-[Inside one neuron](#inside-one-neuron) · [Public EEG calibration](#train-the-eeg-projection-and-calibrate-the-circuit) · [Run the service](#adaptive-brain-service) · [Behavior test](#learning-in-a-scripted-world)
+**Can it feel?** We can measure a change in the robot's internal state, how long it lasts and whether interfering with it changes a choice. Even a positive result on all three tests would leave subjective experience unresolved. In v4, interrupting the social pathway changed **0 of 20** trained high-distress choices. See [the intervention results](#does-the-internal-state-guide-behavior).
+
+[Inside one neuron](#inside-one-neuron) · [Circuit](#inside-the-adaptive-circuit) · [Public EEG calibration](#train-the-eeg-projection-and-calibrate-the-circuit) · [Run the service](#adaptive-brain-service) · [Behavior test](#learning-in-a-scripted-world)
 
 ## Inside one neuron
 
 ```mermaid
 flowchart LR
-    E[Excitatory arrivals] --> D[Distal dendrite]
-    I[Inhibitory arrivals] --> P[Proximal dendrite]
-    D <--> S[Spiking soma]
-    P <--> S
-    S --> A[Axon delay of 1–4 ms]
-    A --> T[Release at terminals]
-    B[Robot energy] --> R[Cell reserve]
-    R -->|excitability| S
-    R -->|release strength| A
-    S -->|spike cost| R
-    T -->|transmission cost| R
+    E[Excitation] --> T[Six dendritic tips]
+    T <--> B[Three stems]
+    I[Inhibition] --> B
+    B <--> S[Soma with Na and K channels]
+    S -->|upward crossing of 0 mV| A[Axon delay of 1–4 ms]
+    A --> R[Terminal release]
+    S -->|sodium entry| P[Sodium pump]
+    G[Glucose and oxygen availability] --> M[ATP production]
+    D[ADP] --> M
+    M --> F[Local ATP pool]
+    F -->|powers| P
+    P --> D
+    R -->|cost| D
+    F -->|ATP-sensitive K current| S
+    F -->|release strength| A
 ```
 
-[CompartmentNeurons](brain/compartments.py) adds these mechanisms to the existing circuit. To inspect one cell, run `python -m experiments.cell` in the core environment. This deterministic four-cell simulation regenerates the figure without an EEG file.
+[The cable solver](brain/cable.py) takes twenty 0.05 ms steps inside each 1 ms network update. Numba compiles the solver on first use. [Cell metabolism](brain/biophysics.py) updates once per network step.
 
-![Two dendritic voltages, soma, spike and terminal times, and reserve under two energy supplies](experiments/cell.svg)
+| Component | What the simulation computes |
+| --- | --- |
+| Dendrites | Three stems each split into two thinner tips. Each of the nine compartments has a voltage, leak, capacitance and axial connection. Excitation enters the tips and inhibition enters the stems. Current between neighbors depends on their voltage difference and geometry. |
+| Geometry | For excitatory cells, segment lengths span 90–165 µm and diameters span 0.8–2.6 µm. Inhibitory cells use 80% of these lengths and 85% of these diameters. Soma diameters are 22 and 18 µm. The model assumes 150 Ω cm axial resistivity and 1 µF/cm² capacitance. |
+| Soma | Sodium activation and inactivation use gates `m` and `h`. Potassium activation uses `n`. Conductances are 120 m³h and 36 n⁴ mS/cm² with reversal potentials +50 and −77 mV. Gates relax toward their voltage-dependent steady states. An upward 0 mV crossing emits a spike. The currents then repolarize the cell without a forced voltage reset. |
+| Axon | The delay is 1–4 ms by cell index. A queue preserves the strength of a spike already in flight if learning changes the synapse. Terminal arrivals feed the learning trace. |
+| ATP supply | Each cell starts with 2.7 mM ATP in a fixed 3 mM ATP + ADP pool. Glycolytic and oxidative production rates are 0.00045 and 0.0018 mM/ms multiplied by glucose availability, robot energy and ADP / (0.25 + ADP). Oxidation also scales with oxygen availability. Substrate availability ranges from 0 to 1. |
+| ATP use | Integrated inward sodium current adds to a local sodium load. The pump clears three modeled sodium ions per ATP. Maintenance costs 0.00012 mM per ms and release costs 0.0015 mM times its strength. |
+| Feedback | With ATP fraction r, the extra K conductance is 1.5 max(0, 1 − r/0.7)² mS/cm². Release scales by min(1, r/0.45). Above both thresholds a small ATP change can persist without affecting signaling. |
 
-The first soma spike occurs at 2 ms and the first terminal event at 6 ms. All seven spikes in the first 100 ms travel with this cell's 4 ms delay. The lower panel compares the same stimulation protocol at 10% and 100% supply. At 3 s, reserve is 0.264 versus 0.767. After two seconds of rest at full supply those values reach 0.954 and 0.979.
+These are synthetic shapes and simplified rate laws. Ion reversal potentials are fixed. Potassium concentration, pump current, individual mitochondria and axon geometry are omitted. The parameters are engineering assumptions. EEG cannot identify them from the spectrum used here.
 
-### What changes in each cell
-
-- **Dendrites.** The distal and proximal compartments have separate voltages. Excitatory current enters the distal branch and inhibitory current enters the proximal branch. Each branch leaks toward −65 and exchanges current with the soma. This separation is a modeling choice. For a branch with voltage $V_b$ and signed synaptic input $I_b$, one step adds $0.08(-65-V_b)+0.12(v-V_b)+1.6I_b$ and clamps voltage to [−90, 0]. The soma receives the equal and opposite coupling terms. Both directions use voltages from the start of the step.
-- **Soma.** The Izhikevich equations below integrate the two axial currents, external drive, noise and the energy penalty. After a spike the cell holds its soma at −65 for two updates. Its recovery variable and dendrites continue evolving. Plotted soma voltages are post-reset.
-- **Axon.** Each cell has a fixed delay of $1+(j\bmod 4)$ ms for zero-based cell ID $j$. At emission, the simulator stores the outgoing weighted signal with the cell's current release strength. Later learning cannot change a spike already in transit. An arrival contributes to the recipient's dendritic input at the scheduled step. The three action banks have matching delay patterns. Memory eligibility uses the delayed presynaptic release.
-- **Metabolism.** Every cell tracks its own dimensionless reserve $r$ in [0, 1]. The robot battery fraction $E$ at the start of each simulation window limits replenishment. Each millisecond, recovery adds $0.0015E(1-r)$. Maintenance costs 0.000015, each spike costs 0.004, and release costs 0.001 times its strength. Synaptic load costs $0.000012(I_E-I_I)$ using the updated currents, where $I_I$ is negative. Low reserves subtract $16\max(0,0.6-r)$ from soma input. Release scales by $\min(1,r/0.45)$ and cells below 0.05 cannot fire until they recover. The battery supplies the recovery rate in this model. It has a separate action budget.
-
-These equations are a reduced simulation inspired by [compartmental modeling](https://pubmed.ncbi.nlm.nih.gov/27221619/) and [energy costs of neural signaling](https://doi.org/10.1097/00004647-200110000-00001). The branch routing, time constants and costs are engineering assumptions. The model omits detailed morphology, ion-channel kinetics, axon geometry and biochemical ATP production. Public EEG constrains two current decay factors. It cannot validate the individual cell mechanisms.
+The voltage model draws on [Hodgkin and Huxley](https://www.damtp.cam.ac.uk/user/gold/pdfs/teaching/old_literature/HodgkinHuxley.pdf) and [NEURON cable geometry](https://web.mit.edu/neuron_v7.3/doc/help/neuron/neuron/geometry.html). [Synaptic ATP synthesis](https://pmc.ncbi.nlm.nih.gov/articles/PMC3955179/), [sodium pump stoichiometry](https://pmc.ncbi.nlm.nih.gov/articles/PMC5153536/) and [signaling costs](https://pmc.ncbi.nlm.nih.gov/articles/PMC2901447/) motivate the energy model.
 
 ```python
 from brain.homeostasis import AdaptiveBrain
 
-brain = AdaptiveBrain(seed=7)  # version=2 selects the older point cells
+brain = AdaptiveBrain(seed=7, version=4)
 decision, trace = brain.observe(0.9, record=True)
 print(decision["metabolism"])
-print(trace["distal"][:, 83], trace["reserve"][:, 83])
+print(trace["branches"][:, 83, :])  # nine voltages for cell 83
+print(trace["atp"][:, 83], trace["pump"][:, 83])
 brain.outcome(decision["decision_id"], after=0.4)
 ```
 
-Each recorded observation has 400 rows × 300 cells for `distal`, `proximal`, `v`, `spikes`, `release`, `reserve`, `exc` and `inh`. Currents are sampled before integration. The remaining fields describe the completed step. A release recorded at the end of one step feeds the next integration. Checkpoints include the delay queues, refractory timers and all compartment states.
+An observation gives 400 × 300 samples per scalar field and 400 × 300 × 9 dendritic voltages. `v` records the end of each millisecond and `peak` retains the highest substep voltage. `sodium` and `potassium` integrate current density over that millisecond. `proximal` and `distal` select the first stem and its first tip. Checkpoints retain gates, compartments, metabolites and pending releases. Use `record="proxy"` with `simulate` for spectral analysis alone.
+
+Earlier models remain available. V3 uses [two dendritic compartments and a dimensionless reserve](https://github.com/davenport22acc/artificial-robot-brain/blob/d65cb0b30b92ccd0c4bc25ab4a1764ccf7b4a6ae/README.md#inside-one-neuron), v2 uses point cells and v1 is the explicit-feedback baseline.
 
 ## Inside the adaptive circuit
 
@@ -74,7 +84,7 @@ flowchart LR
 
 The dashed arrow summarizes calibration across **all** populations. Each action can lead to any measured outcome. The brain receives one explicit distress measurement before the interaction and another afterward. Speech generation belongs to the calling application.
 
-### One cell and one millisecond
+### Earlier soma model in v1–v3
 
 [Neurons](brain/neurons.py) stores a voltage $v$ and a recovery variable $u$ for every cell. Each millisecond, two half steps advance voltage, one step advances recovery, and cells at or above 30 mV emit a spike and reset.
 
@@ -91,19 +101,21 @@ $$
 | Regular-spiking excitatory | 240 | 0.02 | 0.2 | −65 | 8 |
 | Fast-spiking inhibitory | 60 | 0.1 | 0.2 | −65 | 2 |
 
+### Synaptic signals in all versions
+
 In the $300\times300$ matrix $W$, row $j$ sends spikes to column $i$. Every fifth cell is inhibitory, with outgoing weights of zero or less. Signed synaptic currents decay at each step. For each sign $k$ in $\{E,I\}$,
 
 $$
 I_{k,i}(t+1)=\rho_k I_{k,i}(t)+\sum_{j\in k}A_{ji}(t+1)
 $$
 
-Here $A_{ji}$ is the sum of weighted releases arriving at the next integration boundary. V3 schedules these at emission. V1 and v2 have one-step delay and unit release. The defaults are $\rho_E=0.82$ and $\rho_I=0.88$. EEG calibration fits these two retention factors. V3 routes these currents through dendritic voltages. The point models add them directly to soma input.
+Here $A_{ji}$ is the sum of weighted releases arriving at the next integration boundary. V3 and v4 schedule these at emission. V1 and v2 have one-step delay and unit release. The defaults are $\rho_E=0.82$ and $\rho_I=0.88$. EEG calibration fits these two retention factors. V3 routes these currents through two compartments. V4 converts them to dendritic conductances. The point models add them directly to soma input.
 
 ### Wiring and decision timing
 
 | IDs inclusive | Role | Excitatory | Inhibitory |
 | --- | --- | ---: | ---: |
-| 0–39 | Body, split equally between energy deficit and fatigue in v2 and v3 | 32 | 8 |
+| 0–39 | Body, split equally between energy deficit and fatigue in v2–v4 | 32 | 8 |
 | 40–79 | Social perception | 32 | 8 |
 | 80–139 | Shared affect | 48 | 12 |
 | 140–169 | Regulation | 24 | 6 |
@@ -113,7 +125,7 @@ Here $A_{ji}$ is the sum of weighted releases arriving at the next integration b
 | 260–279 | Offer help | 16 | 4 |
 | 280–299 | Recharge | 16 | 4 |
 
-[Connectivity](brain/circuits.py) samples edges from presynaptic cells of the appropriate sign. Self-connections are removed. Each population has local excitation (+0.55 at 25%) and inhibition (−1.6 at 55%). The three action banks copy one sampled pattern in v2 and v3. They receive identical initial projections and mutually inhibit each other.
+[Connectivity](brain/circuits.py) samples edges from presynaptic cells of the appropriate sign. Self-connections are removed. Each population has local excitation (+0.55 at 25%) and inhibition (−1.6 at 55%). The three action banks copy one sampled pattern in v2–v4. They receive identical initial projections and mutually inhibit each other.
 
 | Path | Initial strength | Probability |
 | --- | ---: | ---: |
@@ -145,7 +157,7 @@ Both measurements use the same λ. The reward calculation has no action label. F
 
 ## 1. Artificial brain architecture
 
-**Baseline v1.** The diagram and raster below show the original wiring. V2 and v3 remove both direct action drives and the extra listening input.
+**Baseline v1.** The diagram and raster below show the original wiring. V2–v4 remove both direct action drives and the extra listening input.
 
 ![Circuit diagram of the 300 simulated spiking neurons and feedback loop](docs/architecture.svg)
 
@@ -161,13 +173,13 @@ The circuit contains 240 excitatory and 60 inhibitory cells. The seven populatio
 | Neuromodulation | Controls when connections strengthen or weaken through experience. |
 | Action selection | Competing neural populations determine how the robot responds. |
 
-The software prototype uses Izhikevich spiking neurons with excitatory and inhibitory connections, recurrent activity, and membrane recovery dynamics. [Neuron model paper](https://www.izhikevich.org/publications/spikes.pdf)
+The v1 baseline uses Izhikevich spiking neurons with excitatory and inhibitory connections, recurrent activity, and membrane recovery dynamics. [Neuron model paper](https://www.izhikevich.org/publications/spikes.pdf)
 
-## 2. How empathy develops
+## 2. Hypothesis and baseline behavior
 
 The central hypothesis is **homeostatic coupling**. When the robot detects that a person is distressed, part of its own neural regulation circuit becomes active. Helping the person recover becomes one of the ways the robot can restore its own equilibrium.
 
-The [simulator](brain/model.py) integrates each neuron at 1 ms intervals. Each observation drives 400 ms of activity. The highest mean firing rate among affordable action groups wins. Helping costs four percentage points of battery capacity, listening is free and recharging restores up to 15 points.
+The [v1 simulator](brain/model.py) integrates each neuron at 1 ms intervals. Each observation drives 400 ms of activity. The highest mean firing rate among affordable action groups wins. Helping costs four percentage points of battery capacity, listening is free and recharging restores up to 15 points.
 
 ![Paired spike rasters for the same synthetic social input with coupling disabled and enabled](experiments/spikes.svg)
 
@@ -185,7 +197,7 @@ For learning, the design uses **reward-modulated synaptic plasticity**. When the
 
 ## 3. EEG experiments
 
-The v3 calibration uses public EEG. Future experiments with the OpenBCI Cyton and Ultracortex Mark IV could constrain additional dynamics.
+The v4 calibration uses public EEG. Future experiments with the OpenBCI Cyton and Ultracortex Mark IV could constrain additional dynamics.
 
 - Oscillation frequencies and relative power.
 - Response onset and duration following an emotional stimulus.
@@ -206,7 +218,7 @@ We use [Meta's Universal Brain Model Tiny](https://huggingface.co/facebook/unive
 4. **Circuit calibration.** [Simulate nine pairs of current decay factors](eeg/calibrate.py) on seeds 2 and 7. After a one-second warm-up, compute the same band fractions from eight seconds of average net synaptic current over excitatory cells. For each training prediction, weight the pairs by a softmax of negative mean squared spectral distance divided by 0.005. Average the interpolated factors and apply them to all 300 neurons. An optional new pooled embedding can select per-window factors through `configure`. The service uses a fixed profile.
 5. **Evaluation.** Compare the simulated spectrum with the mean held-out public EEG spectrum. Report mean absolute error across the three fractions. The sensitivity check compares default and fitted settings on seeds 31–40. Repeated simulation seeds quantify model sensitivity. All ten seeds share the same held-out target.
 
-**Public P7 pilot, v3.** The UBM readout had 5.47 percentage points of mean absolute error across held-out windows versus 10.53 for predicting the training mean. The fitted current retention factors were 0.88815 excitatory and 0.80961 inhibitory. For the separate circuit comparison, profile error at seed 31 was 6.02 points versus 35.87 at default decay. Across ten seeds it averaged 8.17 points (SD 2.54) versus 36.09 (SD 1.46). The public holdout applies to the downstream fit. Overlap with Meta's pretraining corpus is unknown. A single-electrode spectrum provides no direct evidence of emotional understanding or cellular anatomy.
+**Public P7 pilot, v4.** The UBM readout had 5.47 percentage points of mean absolute error across held-out windows versus 10.53 for predicting the training mean. The fitted current retention factors were 0.83860 excitatory and 0.81384 inhibitory. For the separate circuit comparison, profile error at seed 31 was 14.13 points versus 26.64 at default decay. Across ten seeds it averaged 9.42 points (SD 2.98) versus 21.95 (SD 4.65). The [v3 pilot](https://github.com/davenport22acc/artificial-robot-brain/blob/d65cb0b30b92ccd0c4bc25ab4a1764ccf7b4a6ae/README.md#train-the-eeg-projection-and-calibrate-the-circuit) had lower mean error at 8.17 points. The public holdout applies to the downstream fit. Overlap with Meta's pretraining corpus is unknown. A single-electrode spectrum provides no direct evidence of emotional understanding or cellular anatomy.
 
 Use a separate Python 3.13 environment for the Meta dependencies. Run from the repository root in PowerShell.
 
@@ -214,11 +226,11 @@ Use a separate Python 3.13 environment for the Meta dependencies. Run from the r
 python -m venv data/eeg-env
 $eeg = ".\data\eeg-env\Scripts\python.exe"
 & $eeg -m pip install -r requirements-eeg.txt
-& $eeg -m eeg.train --site P7 --out data/public-v3
-& $eeg -m eeg.calibrate --out data/public-v3 --compare
+& $eeg -m eeg.train --site P7 --out data/public-v4
+& $eeg -m eeg.calibrate --out data/public-v4 --compare
 ```
 
-These commands use only the public EDF files. Use `--model data/tiny` with `eeg.train` for an existing local copy of the pinned UBM Tiny checkpoint. V3 expects a public profile tagged with the matching circuit version. Keep fitted profiles, simulation checkpoints and participant histories under ignored `data/`. Personal EEG work is paused. The synchronized recording protocol below describes future experiments.
+These commands use only the public EDF files. Use `--model data/tiny` with `eeg.train` for an existing local copy of the pinned UBM Tiny checkpoint. V4 expects a public profile tagged with the matching circuit version. Keep fitted profiles, simulation checkpoints and participant histories under ignored `data/`. Personal EEG work is paused. The synchronized recording protocol below describes future experiments.
 
 The UBM code is MIT-licensed. Its published weights carry a CC BY-NC 4.0 noncommercial license. We will use the weights for research within those terms. [Model card and license](https://huggingface.co/facebook/universal-brain-base)
 
@@ -266,9 +278,9 @@ After installing the core dependencies above, start one process per robot. The b
 
 ```powershell
 $env:BRAIN_TOKEN = .\.venv\Scripts\python -c "import secrets; print(secrets.token_urlsafe())"
-$env:BRAIN_PATH = "data/public-v3/robot.npz"
+$env:BRAIN_PATH = "data/public-v4/robot.npz"
 # Optional on first launch after local training
-$env:BRAIN_CALIBRATION = "data/public-v3/public_circuit.npz"
+$env:BRAIN_CALIBRATION = "data/public-v4/public_circuit.npz"
 .\.venv\Scripts\python -m uvicorn brain.service:create_app --factory --host 127.0.0.1 --port 8010
 ```
 
@@ -280,12 +292,13 @@ Authenticate requests with `Authorization: Bearer <BRAIN_TOKEN>`. The [HTTP cont
 | --- | --- |
 | `POST /observe` | Send `{"distress":0.9}`. Read `action`, `decision_id`, rates and resources. The caller expresses the selected action. |
 | `POST /outcome` | Send `{"decision_id":"<id>","after":0.3}` following a second measurement. Returns both errors, reward, modulation and synaptic change. Send `null` for the value of `after` if no measurement is available. |
-| `GET /state` | Read rates, energy, fatigue, coupling, pending ID and model version. V3 also returns mean reserve, minimum reserve and depleted cell count under `metabolism`. |
+| `GET /state` | Read rates, energy, fatigue, coupling, pending ID and model version. V3 and v4 report reserve and depleted cell count under `metabolism`. V4 adds mean ATP concentration, production and pump consumption. |
 | `POST /coupling` | Send `{"value":0}` to disable coupling or a value up to 1 to restore it between decisions. |
+
 | `GET /activity?after_ms=` | Spike windows since that simulated time, for the live screen. |
 | `POST /compare` | Run the same distress with coupling at 0 and at 1. Does not change the robot. |
 
-The [demo screen](web/index.html) is served at `/`. For a local demo without a token:
+The [demo screen](web/index.html) is served at `/`. It shows the loaded model version and v4 mean cellular ATP. Bind the token-free demo to loopback only.
 
 ```powershell
 $env:DEMO_NO_AUTH = "1"
@@ -298,25 +311,57 @@ Only one decision can be outstanding. A stale ID or duplicate outcome returns 40
 ### Learning in a scripted world
 
 ```powershell
-.\.venv\Scripts\python -m experiments.intrinsic --calibration data/public-v3/public_circuit.npz --checkpoints data/public-v3/scenarios
+.\.venv\Scripts\python -m experiments.intrinsic --calibration data/public-v4/public_circuit.npz --checkpoints data/public-v4/scenarios
 ```
 
 [The experiment](experiments/intrinsic.py) runs seeds 200–209. Each condition has 20 initial frozen trials, 60 learning trials and 20 new frozen trials per seed. Half of each phase uses high cues (0.8–1), half low (0–0.2). Every trial starts at energy 0.85 and fatigue 0.10 to isolate the effect of learning. The script resets resources, retaining neural state and learned weights. The optional checkpoints capture the end of training before evaluation.
 
 In separate simulated environments either offering help or listening reduces the next distress measurement by 70%. All outcomes receive Gaussian noise with standard deviation 0.03 and are clipped to [0, 1]. The robot receives only the measured outcome. The task therefore tests whether the circuit can learn a deliberately scripted contingency. Earlier prototypes generalized the effective action to low cues. The current version gates memory output and eligibility by the cue.
 
-**V3 public P7 calibration, 100 trials per cue level in each frozen evaluation.** Values give the percentage of trials on which the robot chose the effective action. Local cell reserves and compartment state persist across trials. Only the global energy and fatigue reset.
+**V4 public P7 calibration, 100 trials per cue level in each frozen evaluation.** Values give the percentage of trials on which the robot chose the effective action. Local cell reserves and compartment state persist across trials. Only the global energy and fatigue reset.
 
 | Effective action | Starting λ | High before | High after | Low before | Low after |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Offer help | 0 | 24% | 30% | 27% | 30% |
-| Offer help | 0.65 | 28% | 99% | 27% | 29% |
-| Listen | 0 | 40% | 30% | 32% | 39% |
-| Listen | 0.65 | 44% | 99% | 27% | 35% |
+| Offer help | 0 | 24% | 39% | 27% | 31% |
+| Offer help | 0.65 | 28% | 100% | 26% | 72% |
+| Listen | 0 | 39% | 31% | 34% | 43% |
+| Listen | 0.65 | 42% | 100% | 34% | 75% |
 
 To reproduce the earlier point-cell baseline, pass `--version 2` to both calibration and the behavior test and use a separate output directory. The [v2 report](https://github.com/davenport22acc/artificial-robot-brain/blob/eba6a648a59773ee19ce5e11ce8cb1f96ddfbbaf/README.md#learning-in-a-scripted-world) records the historical comparison.
 
-Low-cue behavior still varies. The zero-coupling control changes both the neural projection and the reward definition. Further experiments should separate those two interventions. These tests establish neither human benefit nor subjective feeling.
+The coupled circuit also often chose the learned action at low distress. This is weaker discrimination than v3. Zero coupling changes both the neural projection and the reward definition, so the table alone cannot tell us which change mattered.
+
+### Does the internal state guide behavior?
+
+**The social pathway changed firing and left a metabolic trace. Disconnecting it at decision time changed none of the 20 high-cue choices we tested.** This limits what the successful behavior above can tell us about empathy.
+
+```powershell
+.\.venv\Scripts\python -m experiments.carryover --calibration data/public-v4/public_circuit.npz
+.\.venv\Scripts\python -m experiments.pathway --checkpoints data/public-v4/scenarios
+```
+
+**Persistence without reward.** [The first experiment](experiments/carryover.py) uses ten untrained brains, seeds 300–309, after 500 ms of warm-up. For each seed, copies receive the same input and noise. One copy loses its social → affect projection for a one-second cue. The direct sensory input to memory and the reward coefficient stay fixed. No reward or training occurs. Restore the projection, give 500 ms of neutral input, then probe with a common cue of 0.5.
+
+The table reports the intact-minus-disconnected difference for a cue of 0.9, minus the same difference at 0.0. SD measures variation across the ten seeds.
+
+| Mean across the 60 affect cells | Paired effect | SD |
+| --- | ---: | ---: |
+| Firing during the cue | +54.82 Hz | 2.51 Hz |
+| ATP at cue offset | −0.1863 mM | 0.0094 mM |
+| ATP 500 ms later | −0.0184 mM | 0.0017 mM |
+
+The temporary disconnection changed the later action in 0/10 high and 0/10 neutral trials. In a separate copy, replacing only ATP and excess sodium across the network with the disconnected copy's values also changed 0/10 choices in each condition. A detectable metabolic difference can coexist with identical behavior.
+
+**Dependence after training.** [The second experiment](experiments/pathway.py) restores the 20 trained checkpoints that started with λ = 0.65. Each gets one low and one high probe with and without the projection. Every comparison starts from the same saved state, energy, fatigue and random sequence. Learning is frozen. No outcome is supplied.
+
+| Scripted effective action | Cue | Effective choices intact | Effective choices disconnected | Choices changed | Mean firing difference in affect cells |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Offer help | 0.1 | 8/10 | 8/10 | 0/10 | 0 Hz |
+| Offer help | 0.9 | 10/10 | 10/10 | 0/10 | +51.71 Hz |
+| Listen | 0.1 | 10/10 | 10/10 | 0/10 | 0 Hz |
+| Listen | 0.9 | 10/10 | 10/10 | 0/10 | +51.57 Hz |
+
+The direct distress input to memory provides another route to action. These few probes leave open whether the projection matters during learning or under other conditions. A stronger test would independently switch the direct memory input, the social projection and the distress term in reward during training. Then test unfamiliar situations where different responses help different people. Check whether restoring the internal state restores appropriate choices. Even that would measure causal dependence, leaving felt experience an open question.
 
 ### Mazed Percept-1
 
