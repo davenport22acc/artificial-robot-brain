@@ -9,7 +9,7 @@ type Phase = "idle" | "connecting" | "live" | "error";
 export function Lobby({ viewerName }: { viewerName: string }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [detail, setDetail] = useState(
-    "LiveKit credentials are read on the server when you start a call. Until they are set, this page stays on sample data and does not place a call.",
+    "Set up LiveKit on the lobby server before starting a call.",
   );
   const [roomName, setRoomName] = useState<string | null>(null);
   const roomRef = useRef<Room | null>(null);
@@ -21,7 +21,7 @@ export function Lobby({ viewerName }: { viewerName: string }) {
         if (!response.ok) return;
         const body = (await response.json()) as { configured?: boolean };
         if (ignore || !body.configured) return;
-        setDetail("The worker named robot-brain must already be connected to this LiveKit project.");
+        setDetail("Start the v4 brain service and one robot-brain worker on this LiveKit project before calling.");
       })
       .catch(() => undefined);
     return () => {
@@ -38,7 +38,12 @@ export function Lobby({ viewerName }: { viewerName: string }) {
   async function start() {
     setPhase("connecting");
     setDetail("Asking for a room…");
-    const response = await fetch("/api/session", { method: "POST" });
+    const response = await fetch("/api/session", { method: "POST" }).catch(() => null);
+    if (!response) {
+      setPhase("error");
+      setDetail("Could not reach the lobby server. Check your connection and try again.");
+      return;
+    }
     const body = (await response.json().catch(() => null)) as {
       error?: string;
       url?: string;
@@ -70,7 +75,7 @@ export function Lobby({ viewerName }: { viewerName: string }) {
       await room.localParticipant.setMicrophoneEnabled(true);
       setPhase("live");
       setRoomName(body.room);
-      setDetail("Sophie should greet you. Say a number from zero to ten, then whether that helped.");
+      setDetail("Rate your distress from 0 to 10. After Sophie replies, rate it again or say “skip”.");
       roomRef.current = room;
     } catch (error) {
       room.disconnect();
@@ -92,8 +97,8 @@ export function Lobby({ viewerName }: { viewerName: string }) {
         <p className="text-sm text-muted-foreground">Artificial robot brain</p>
         <h1 className="text-4xl font-semibold tracking-tight">Sophie</h1>
         <p className="text-base leading-7 text-muted-foreground">
-          She speaks for the simulated robot. Ask her for a short exercise, give your distress
-          from zero to ten, then say whether the reply helped.
+          Sophie speaks for the simulated robot. Tell her how distressed you feel from 0 to 10.
+          After her reply, give a second rating or skip it. You can stop at any time.
         </p>
       </div>
       <div className="rounded-xl border bg-card p-5 text-card-foreground">
@@ -117,7 +122,8 @@ export function Lobby({ viewerName }: { viewerName: string }) {
         )}
       </div>
       <p className="text-xs leading-5 text-muted-foreground">
-        One person, microphone only. Audio is sent to LiveKit Cloud and to Mazed.
+        One conversation at a time. LiveKit and Mazed receive your microphone audio.
+        The brain uses the ratings you say aloud.
       </p>
     </main>
   );
