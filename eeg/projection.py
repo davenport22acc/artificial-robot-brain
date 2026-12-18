@@ -58,6 +58,7 @@ def fit(train, test, out, site, prior=None):
         target=target,
         predictions=pred,
         revision=REVISION,
+        source="public" if prior is None else "personal",
         train_n=len(x),
         test_n=len(held),
         mae=score(weights),

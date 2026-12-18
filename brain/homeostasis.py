@@ -1,11 +1,13 @@
-"""Second circuit. Symmetric action banks and within-episode drive reduction."""
+"""Adaptive circuits. Symmetric action banks and within-episode drive reduction."""
 
 from uuid import uuid4
 
 import numpy as np
 
 from .circuits import ACTIONS, MEMORY, OUTPUT, POPULATIONS, balance_actions
+from .compartments import CompartmentNeurons
 from .model import COST, SpikingCore
+from .neurons import Neurons
 
 SOCIAL = POPULATIONS["social"]
 AFFECT = POPULATIONS["affect"]
@@ -13,8 +15,22 @@ FATIGUE = {"listen": 0.005, "offer_help": 0.04, "recharge": -0.10}
 
 
 class AdaptiveBrain(SpikingCore):
-    def __init__(self, seed=7, coupling=0.65, energy=0.85, fatigue=0.1, plastic=True):
-        super().__init__(seed, 1, energy)
+    def __init__(
+        self,
+        seed=7,
+        coupling=0.65,
+        energy=0.85,
+        fatigue=0.1,
+        plastic=True,
+        *,
+        version=3,
+    ):
+        if version not in (2, 3):
+            raise ValueError("Select adaptive circuit version 2 or 3")
+        self.version = version
+        super().__init__(
+            seed, 1, energy, cell_type=CompartmentNeurons if version == 3 else Neurons
+        )
         if not 0 <= fatigue <= 1:
             raise ValueError("Invalid fatigue")
         self.fatigue = fatigue
@@ -32,6 +48,8 @@ class AdaptiveBrain(SpikingCore):
         self.weights[SOCIAL, AFFECT] = self.social_edges * value
 
     def drive(self, distress, modulation):
+        if self.version == 3:
+            self.cells.supply = self.energy
         drive = super().drive(distress, modulation)
         drive[20:40] = 1 + 20 * self.fatigue
         # Opponent sensory coding. Both contexts project to all three action banks.
@@ -133,6 +151,14 @@ class AdaptiveBrain(SpikingCore):
     def state(self):
         return {
             **super().state(),
+            "version": self.version,
+            "metabolism": {
+                "mean_reserve": float(self.cells.reserve.mean()),
+                "min_reserve": float(self.cells.reserve.min()),
+                "depleted_cells": int((self.cells.reserve < 0.05).sum()),
+            }
+            if self.version == 3
+            else None,
             "fatigue": self.fatigue,
             "coupling": self.coupling,
             "decision_id": self.pending["decision_id"] if self.pending else None,

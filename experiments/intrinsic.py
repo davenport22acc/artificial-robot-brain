@@ -12,9 +12,9 @@ from brain.runtime import save
 from eeg.calibrate import configure
 
 
-def run(seed, coupling, effective, calibration=None, checkpoints=None):
+def run(seed, coupling, effective, calibration=None, checkpoints=None, version=3):
     world = np.random.default_rng(seed + 1000)
-    brain = AdaptiveBrain(seed=seed, coupling=coupling)
+    brain = AdaptiveBrain(seed=seed, coupling=coupling, version=version)
     if calibration:
         configure(brain, calibration)
     rows = []
@@ -45,6 +45,7 @@ if __name__ == "__main__":
     p.add_argument("--calibration", type=Path)
     p.add_argument("--seeds", type=int, default=10)
     p.add_argument("--checkpoints", type=Path)
+    p.add_argument("--version", type=int, choices=(2, 3), default=3)
     args = p.parse_args()
     if args.seeds < 1:
         p.error("--seeds must be positive")
@@ -55,6 +56,7 @@ if __name__ == "__main__":
                     run,
                     coupling=coupling,
                     effective=effective,
+                    version=args.version,
                     calibration=args.calibration,
                     checkpoints=args.checkpoints,
                 )

@@ -36,7 +36,7 @@ def create_app():
     if not token:
         raise RuntimeError("Set BRAIN_TOKEN first")
     runtime = Runtime(
-        os.environ.get("BRAIN_PATH", "data/robot.npz"),
+        os.environ.get("BRAIN_PATH", "data/public-v3/robot.npz"),
         os.environ.get("BRAIN_CALIBRATION"),
     )
 

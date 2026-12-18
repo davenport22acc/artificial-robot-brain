@@ -2,9 +2,53 @@
 
 A research project to build a biologically inspired robot brain that develops empathy through experience. Mazed provides the conversational interface. Artificial neurons determine the robot's internal dynamics, action selection, and learning.
 
-The **adaptive circuit (v2)** learns from changes in energy, fatigue and reported distress. Its 300 spiking neurons run locally. A frozen Meta Universal Brain Model (UBM) encoder supplies features for fitting an EEG readout and calibrating neural dynamics. The **baseline (v1)** remains available for comparison with explicit feedback.
+The **adaptive circuit (v3)** has 300 spiking neurons. Each has two dendritic branches, an adapting soma, an axon and a local energy reserve. The controller learns from changes in robot energy, fatigue and reported distress. V3 uses only public EEG for calibration. V2 keeps the original point cells, and v1 is the explicit-feedback baseline.
 
-[Train with EEG](#train-the-eeg-projection-and-calibrate-the-circuit) · [Run the adaptive brain](#adaptive-brain-service) · [Reproduce the behavior test](#learning-in-a-scripted-world)
+[Inside one neuron](#inside-one-neuron) · [Public EEG calibration](#train-the-eeg-projection-and-calibrate-the-circuit) · [Run the service](#adaptive-brain-service) · [Behavior test](#learning-in-a-scripted-world)
+
+## Inside one neuron
+
+```mermaid
+flowchart LR
+    E[Excitatory arrivals] --> D[Distal dendrite]
+    I[Inhibitory arrivals] --> P[Proximal dendrite]
+    D <--> S[Spiking soma]
+    P <--> S
+    S --> A[Axon delay of 1–4 ms]
+    A --> T[Release at terminals]
+    B[Robot energy] --> R[Cell reserve]
+    R -->|excitability| S
+    R -->|release strength| A
+    S -->|spike cost| R
+    T -->|transmission cost| R
+```
+
+[CompartmentNeurons](brain/compartments.py) adds these mechanisms to the existing circuit. To inspect one cell, run `python -m experiments.cell` in the core environment. This deterministic four-cell simulation regenerates the figure without an EEG file.
+
+![Two dendritic voltages, soma, spike and terminal times, and reserve under two energy supplies](experiments/cell.svg)
+
+The first soma spike occurs at 2 ms and the first terminal event at 6 ms. All seven spikes in the first 100 ms travel with this cell's 4 ms delay. The lower panel compares the same stimulation protocol at 10% and 100% supply. At 3 s, reserve is 0.264 versus 0.767. After two seconds of rest at full supply those values reach 0.954 and 0.979.
+
+### What changes in each cell
+
+- **Dendrites.** The distal and proximal compartments have separate voltages. Excitatory current enters the distal branch and inhibitory current enters the proximal branch. Each branch leaks toward −65 and exchanges current with the soma. This separation is a modeling choice. For a branch with voltage $V_b$ and signed synaptic input $I_b$, one step adds $0.08(-65-V_b)+0.12(v-V_b)+1.6I_b$ and clamps voltage to [−90, 0]. The soma receives the equal and opposite coupling terms. Both directions use voltages from the start of the step.
+- **Soma.** The Izhikevich equations below integrate the two axial currents, external drive, noise and the energy penalty. After a spike the cell holds its soma at −65 for two updates. Its recovery variable and dendrites continue evolving. Plotted soma voltages are post-reset.
+- **Axon.** Each cell has a fixed delay of $1+(j\bmod 4)$ ms for zero-based cell ID $j$. At emission, the simulator stores the outgoing weighted signal with the cell's current release strength. Later learning cannot change a spike already in transit. An arrival contributes to the recipient's dendritic input at the scheduled step. The three action banks have matching delay patterns. Memory eligibility uses the delayed presynaptic release.
+- **Metabolism.** Every cell tracks its own dimensionless reserve $r$ in [0, 1]. The robot battery fraction $E$ at the start of each simulation window limits replenishment. Each millisecond, recovery adds $0.0015E(1-r)$. Maintenance costs 0.000015, each spike costs 0.004, and release costs 0.001 times its strength. Synaptic load costs $0.000012(I_E-I_I)$ using the updated currents, where $I_I$ is negative. Low reserves subtract $16\max(0,0.6-r)$ from soma input. Release scales by $\min(1,r/0.45)$ and cells below 0.05 cannot fire until they recover. The battery supplies the recovery rate in this model. It has a separate action budget.
+
+These equations are a reduced simulation inspired by [compartmental modeling](https://pubmed.ncbi.nlm.nih.gov/27221619/) and [energy costs of neural signaling](https://doi.org/10.1097/00004647-200110000-00001). The branch routing, time constants and costs are engineering assumptions. The model omits detailed morphology, ion-channel kinetics, axon geometry and biochemical ATP production. Public EEG constrains two current decay factors. It cannot validate the individual cell mechanisms.
+
+```python
+from brain.homeostasis import AdaptiveBrain
+
+brain = AdaptiveBrain(seed=7)  # version=2 selects the older point cells
+decision, trace = brain.observe(0.9, record=True)
+print(decision["metabolism"])
+print(trace["distal"][:, 83], trace["reserve"][:, 83])
+brain.outcome(decision["decision_id"], after=0.4)
+```
+
+Each recorded observation has 400 rows × 300 cells for `distal`, `proximal`, `v`, `spikes`, `release`, `reserve`, `exc` and `inh`. Currents are sampled before integration. The remaining fields describe the completed step. A release recorded at the end of one step feeds the next integration. Checkpoints include the delay queues, refractory timers and all compartment states.
 
 ## Inside the adaptive circuit
 
@@ -47,23 +91,19 @@ $$
 | Regular-spiking excitatory | 240 | 0.02 | 0.2 | −65 | 8 |
 | Fast-spiking inhibitory | 60 | 0.1 | 0.2 | −65 | 2 |
 
-In the $300\times300$ matrix $W$, row $j$ sends spikes to column $i$. Every fifth cell is inhibitory. Every outgoing weight of that cell is zero or negative. A spike affects the next step. For each cell, $I$ sums external drive, Gaussian noise with standard deviation 2, and the two signed currents below.
+In the $300\times300$ matrix $W$, row $j$ sends spikes to column $i$. Every fifth cell is inhibitory, with outgoing weights of zero or less. Signed synaptic currents decay at each step. For each sign $k$ in $\{E,I\}$,
 
 $$
-I_{E,i}(t+1)=\rho_E I_{E,i}(t)+\sum_{j\in E}W_{ji}s_j(t)
+I_{k,i}(t+1)=\rho_k I_{k,i}(t)+\sum_{j\in k}A_{ji}(t+1)
 $$
 
-$$
-I_{I,i}(t+1)=\rho_I I_{I,i}(t)+\sum_{j\in I}W_{ji}s_j(t)
-$$
-
-Here $s_j$ is a binary spike. The defaults are $\rho_E=0.82$ and $\rho_I=0.88$. EEG calibration fits these two retention factors. Membrane recovery, current decay and recurrent connections allow past activity to affect later spikes.
+Here $A_{ji}$ is the sum of weighted releases arriving at the next integration boundary. V3 schedules these at emission. V1 and v2 have one-step delay and unit release. The defaults are $\rho_E=0.82$ and $\rho_I=0.88$. EEG calibration fits these two retention factors. V3 routes these currents through dendritic voltages. The point models add them directly to soma input.
 
 ### Wiring and decision timing
 
 | IDs inclusive | Role | Excitatory | Inhibitory |
 | --- | --- | ---: | ---: |
-| 0–39 | Body, split equally between energy deficit and fatigue in v2 | 32 | 8 |
+| 0–39 | Body, split equally between energy deficit and fatigue in v2 and v3 | 32 | 8 |
 | 40–79 | Social perception | 32 | 8 |
 | 80–139 | Shared affect | 48 | 12 |
 | 140–169 | Regulation | 24 | 6 |
@@ -73,7 +113,7 @@ Here $s_j$ is a binary spike. The defaults are $\rho_E=0.82$ and $\rho_I=0.88$. 
 | 260–279 | Offer help | 16 | 4 |
 | 280–299 | Recharge | 16 | 4 |
 
-[Connectivity](brain/circuits.py) samples edges from presynaptic cells of the appropriate sign. Self-connections are removed. Each population has local excitation (+0.55 at 25%) and inhibition (−1.6 at 55%). The three action banks copy one sampled pattern in v2. They receive identical initial projections and mutually inhibit each other.
+[Connectivity](brain/circuits.py) samples edges from presynaptic cells of the appropriate sign. Self-connections are removed. Each population has local excitation (+0.55 at 25%) and inhibition (−1.6 at 55%). The three action banks copy one sampled pattern in v2 and v3. They receive identical initial projections and mutually inhibit each other.
 
 | Path | Initial strength | Probability |
 | --- | ---: | ---: |
@@ -99,13 +139,13 @@ $$
 
 Both measurements use the same λ. The reward calculation has no action label. Falling distress can offset a resource cost. Recharging can also reduce error. Missing remeasurements skip learning. Spontaneous recovery and outside events can confound this reward.
 
-1. For each memory spike, a presynaptic trace decays by 0.95 per ms. Spikes in the chosen action bank add preceding traces to an eligibility matrix that decays by 0.998 per ms. Divide by 12, cap at 1 and apply the context gains. Waiting adds exponential decay with a 30 s time constant in simulated time.
+1. The presynaptic trace retains 95% of its value per ms and accumulates the strength of incoming memory releases. Spikes in the chosen action bank add preceding traces to an eligibility matrix that decays by 0.998 per ms. Divide by 12, cap at 1 and apply the context gains. Waiting adds exponential decay with a 30 s time constant in simulated time.
 2. Reward magnitude drives the 20 modulatory cells for 120 ms. Their mean rate divided by 50 Hz and capped at 1 gives gate $M$. Update existing excitatory connections to the selected bank by $\Delta W=1.2R M e$, where $e$ is eligibility. Clip weights to [0.1, 4]. In v1, the coefficient is 0.45 and the caller supplies the reward. A v1 synapse at 1.2 with $M=1$, $e=0.8$ moves to 1.56 or 0.84 under reward +1 or −1.
 3. For nonzero coupling, update $\lambda$ by $0.04s(a-\lambda s)$ and clip to [0.05, 1]. Here $s$ and $a$ are social and affective rates divided by 50 and 40 Hz, each capped at 1. This heuristic adapts a gain to coactivity. Zero disables the social-to-affect pathway and social error term while preserving sensory context. Freezing plasticity freezes both learning rules.
 
 ## 1. Artificial brain architecture
 
-**Baseline v1.** The diagram and raster below show the original wiring. V2 removes both direct action drives and the extra listening input.
+**Baseline v1.** The diagram and raster below show the original wiring. V2 and v3 remove both direct action drives and the extra listening input.
 
 ![Circuit diagram of the 300 simulated spiking neurons and feedback loop](docs/architecture.svg)
 
@@ -145,7 +185,7 @@ For learning, the design uses **reward-modulated synaptic plasticity**. When the
 
 ## 3. EEG experiments
 
-The OpenBCI Cyton and Ultracortex Mark IV, alongside published neuroscience datasets, will provide measurements to constrain the network's dynamics.
+The v3 calibration uses public EEG. Future experiments with the OpenBCI Cyton and Ultracortex Mark IV could constrain additional dynamics.
 
 - Oscillation frequencies and relative power.
 - Response onset and duration following an emotional stimulus.
@@ -163,13 +203,10 @@ We use [Meta's Universal Brain Model Tiny](https://huggingface.co/facebook/unive
 1. **Public data.** [EEG Motor Movement/Imagery Dataset v1.0.0](https://physionet.org/content/eegmmidb/1.0.0/) by Schalk et al., BCI2000, PhysioNet, DOI 10.13026/C28G6P, ODC-By 1.0. The script downloads only R01 and R02 for subjects 001–012. Subjects 001–009 supply 126 non-overlapping eight-second windows. Subjects 010–012 supply 42 held-out windows. Eyes-open and eyes-closed baselines provide variation in rhythms. Their condition labels are unused.
 2. **Representation.** [The encoder wrapper](eeg/train.py) uses one matching electrode in both stages, P7 by default. It converts microvolts to volts, supplies standard electrode coordinates, calls Meta's EEG processor and averages the 192-dimensional tokens within each window. [Encoder source](https://github.com/facebookresearch/universal-brain/tree/8bb91c7dfe6336eb3839436aee4568d4b9bad0ed) and [checkpoint](https://huggingface.co/facebook/universal-brain-tiny/tree/ac2d45b0aa5da5dd93c96b5ae90b2204d1b9a769) are pinned.
 3. **Training target.** A Hann-windowed spectrum of the same signal supplies relative power in 4–8, 8–13 and 13–30 Hz bands, divided by total 4–30 Hz power. [Ridge regression](eeg/projection.py) learns 192 input weights plus an intercept for each band. This measures how well UBM features retain spectral information. Direct spectral estimation is already available from the EEG.
-4. **Personal adaptation.** A second regression fits the residual around the public weights, using the original training scaler. The longest passing Cyton block is split chronologically before preprocessing. Train on the first 75%, leave a 16-second gap, then evaluate on the rest. The test measures transfer within one recording. Independent sessions and labeled social events remain necessary for further validation.
-5. **Circuit calibration.** [Simulate nine pairs of current decay factors](eeg/calibrate.py) on seeds 2 and 7. After a one-second warm-up, compute the same band fractions from eight seconds of average net synaptic current over excitatory cells. For each training prediction, weight the pairs by a softmax of negative mean squared spectral distance divided by 0.005. Average the interpolated factors and apply them to all 300 neurons. An optional new pooled embedding can select per-window factors through `configure`. The service uses a fixed profile.
-6. **Evaluation.** Compare the simulated spectrum with the mean held-out EEG spectrum. Report mean absolute error across the three fractions. The optional sensitivity check compares default, public and personalized settings on the same personal target across seeds 31–40. Repeated simulation seeds quantify model sensitivity, not variation across people. The proxy responds to many parameter combinations, so a fit cannot identify an individual's synapses.
+4. **Circuit calibration.** [Simulate nine pairs of current decay factors](eeg/calibrate.py) on seeds 2 and 7. After a one-second warm-up, compute the same band fractions from eight seconds of average net synaptic current over excitatory cells. For each training prediction, weight the pairs by a softmax of negative mean squared spectral distance divided by 0.005. Average the interpolated factors and apply them to all 300 neurons. An optional new pooled embedding can select per-window factors through `configure`. The service uses a fixed profile.
+5. **Evaluation.** Compare the simulated spectrum with the mean held-out public EEG spectrum. Report mean absolute error across the three fractions. The sensitivity check compares default and fitted settings on seeds 31–40. Repeated simulation seeds quantify model sensitivity. All ten seeds share the same held-out target.
 
-**Public pilot.** The fitted readout had 5.47 percentage points of mean absolute error on held-out subjects versus 10.53 for predicting the training mean. At simulation seed 31, the calibrated circuit had 7.46 points of profile error versus 20.32 with default decay. These are separate metrics. The public holdout is for the downstream fit only. Overlap with Meta's pretraining corpus is unknown.
-
-**Local inputs.** [The reader](eeg/features.py) expects Cyton GUI text, eight channels at 250 Hz, in Fp1, Fp2, C3, C4, P7, P8, O1, O2 order, using the standard inverted EXG polarity. Verify wiring and gain. Windows require consecutive packet indices, absolute amplitude below 140625 µV, peak-to-peak range below 600 µV, 1–40 Hz RMS between 1 and 40 µV and 49–51 Hz power below four times 1–40 Hz power. These are preliminary screening heuristics. Interference, movement and poor contact can still pass. At least 24 contiguous passing windows are required. The personal run uses one site and cannot estimate spatial connectivity.
+**Public P7 pilot, v3.** The UBM readout had 5.47 percentage points of mean absolute error across held-out windows versus 10.53 for predicting the training mean. The fitted current retention factors were 0.88815 excitatory and 0.80961 inhibitory. For the separate circuit comparison, profile error at seed 31 was 6.02 points versus 35.87 at default decay. Across ten seeds it averaged 8.17 points (SD 2.54) versus 36.09 (SD 1.46). The public holdout applies to the downstream fit. Overlap with Meta's pretraining corpus is unknown. A single-electrode spectrum provides no direct evidence of emotional understanding or cellular anatomy.
 
 Use a separate Python 3.13 environment for the Meta dependencies. Run from the repository root in PowerShell.
 
@@ -177,23 +214,11 @@ Use a separate Python 3.13 environment for the Meta dependencies. Run from the r
 python -m venv data/eeg-env
 $eeg = ".\data\eeg-env\Scripts\python.exe"
 & $eeg -m pip install -r requirements-eeg.txt
-& $eeg -m eeg.train --site P7 --out data/public-run
-& $eeg -m eeg.calibrate --out data/public-run
+& $eeg -m eeg.train --site P7 --out data/public-v3
+& $eeg -m eeg.calibrate --out data/public-v3 --compare
 ```
 
-For both stages in sequence, set `CYTON_FILE` locally to the recording path and run the following. Choose a fresh output directory for each recording. The encoder supports a pinned Hub download by default or a local copy with `--model data/tiny`.
-
-```powershell
-& $eeg -m eeg.train --site P7 --cyton "$env:CYTON_FILE" --out data/training
-& $eeg -m eeg.calibrate --out data/training --compare
-```
-
-Keep recordings, fitted profiles, simulation checkpoints and participant histories under ignored `data/`. These scripts run inference locally. The first run downloads public models and data.
-
-- Record timestamped, labeled sessions with the eight-channel Cyton, retaining the actual electrode positions.
-- Prepare EEG using the model's documented preprocessing and extract embeddings. Compare a lightweight readout trained on those embeddings with conventional EEG features such as band power and event-related responses.
-- Use measurable population dynamics and validated features to evaluate candidate artificial neural circuits on held-out recordings.
-- Evaluate whether learned EEG representations improve generalization across sessions. Distress and empathy labels will come from the experimental protocol and participant feedback.
+These commands use only the public EDF files. Use `--model data/tiny` with `eeg.train` for an existing local copy of the pinned UBM Tiny checkpoint. V3 expects a public profile tagged with the matching circuit version. Keep fitted profiles, simulation checkpoints and participant histories under ignored `data/`. Personal EEG work is paused. The synchronized recording protocol below describes future experiments.
 
 The UBM code is MIT-licensed. Its published weights carry a CC BY-NC 4.0 noncommercial license. We will use the weights for research within those terms. [Model card and license](https://huggingface.co/facebook/universal-brain-base)
 
@@ -241,13 +266,13 @@ After installing the core dependencies above, start one process per robot. The b
 
 ```powershell
 $env:BRAIN_TOKEN = .\.venv\Scripts\python -c "import secrets; print(secrets.token_urlsafe())"
-$env:BRAIN_PATH = "data/robot.npz"
+$env:BRAIN_PATH = "data/public-v3/robot.npz"
 # Optional on first launch after local training
-$env:BRAIN_CALIBRATION = "data/training/personal_circuit.npz"
+$env:BRAIN_CALIBRATION = "data/public-v3/public_circuit.npz"
 .\.venv\Scripts\python -m uvicorn brain.service:create_app --factory --host 127.0.0.1 --port 8010
 ```
 
-Omit `BRAIN_CALIBRATION` for the default circuit or when resuming an existing `BRAIN_PATH`. Each checkpoint stores its own calibration. Use a distinct path per participant. The [runtime](brain/runtime.py) advances 50 simulated milliseconds between short waits, even while the application awaits a reply. This is a soft clock. The 400 ms decision and 120 ms outcome simulations also advance model time. Use external synchronized timestamps for EEG experiments.
+Omit `BRAIN_CALIBRATION` for the default circuit or when resuming an existing `BRAIN_PATH`. In PowerShell, clear it with `Remove-Item Env:BRAIN_CALIBRATION -ErrorAction SilentlyContinue`. Each checkpoint stores its own calibration. Use a distinct path per participant. The [runtime](brain/runtime.py) advances 50 simulated milliseconds between short waits, even while the application awaits a reply. This is a soft clock. The 400 ms decision and 120 ms outcome simulations also advance model time. Use external synchronized timestamps for EEG experiments.
 
 Authenticate requests with `Authorization: Bearer <BRAIN_TOKEN>`. The [HTTP contract](brain/service.py) also appears at `http://127.0.0.1:8010/docs`.
 
@@ -255,7 +280,7 @@ Authenticate requests with `Authorization: Bearer <BRAIN_TOKEN>`. The [HTTP cont
 | --- | --- |
 | `POST /observe` | Send `{"distress":0.9}`. Read `action`, `decision_id`, rates and resources. The caller expresses the selected action. |
 | `POST /outcome` | Send `{"decision_id":"<id>","after":0.3}` following a second measurement. Returns both errors, reward, modulation and synaptic change. Send `null` for the value of `after` if no measurement is available. |
-| `GET /state` | Read current rates, energy, fatigue, coupling and any pending ID. |
+| `GET /state` | Read rates, energy, fatigue, coupling, pending ID and model version. V3 also returns mean reserve, minimum reserve and depleted cell count under `metabolism`. |
 | `POST /coupling` | Send `{"value":0}` to disable coupling or a value up to 1 to restore it between decisions. |
 
 Only one decision can be outstanding. A stale ID or duplicate outcome returns 409. The service saves weights, random generator state, membrane and synaptic variables, pending credit, resources and the latest 256 structured episodes locally after each write and on clean shutdown. The history is an episode log. Learning uses recent spikes and remeasurement, without replaying the log.
@@ -263,21 +288,23 @@ Only one decision can be outstanding. A stale ID or duplicate outcome returns 40
 ### Learning in a scripted world
 
 ```powershell
-.\.venv\Scripts\python -m experiments.intrinsic --calibration data/public-run/public_circuit.npz --checkpoints data/scenarios
+.\.venv\Scripts\python -m experiments.intrinsic --calibration data/public-v3/public_circuit.npz --checkpoints data/public-v3/scenarios
 ```
 
 [The experiment](experiments/intrinsic.py) runs seeds 200–209. Each condition has 20 initial frozen trials, 60 learning trials and 20 new frozen trials per seed. Half of each phase uses high cues (0.8–1), half low (0–0.2). Every trial starts at energy 0.85 and fatigue 0.10 to isolate the effect of learning. The script resets resources, retaining neural state and learned weights. The optional checkpoints capture the end of training before evaluation.
 
 In separate simulated environments either offering help or listening reduces the next distress measurement by 70%. All outcomes receive Gaussian noise with standard deviation 0.03 and are clipped to [0, 1]. The robot receives only the measured outcome. The task therefore tests whether the circuit can learn a deliberately scripted contingency. Earlier prototypes generalized the effective action to low cues. The current version gates memory output and eligibility by the cue.
 
-**Public P7 calibration, 100 trials per cue level in each frozen evaluation.** Values give the percentage of trials on which the robot chose the effective action.
+**V3 public P7 calibration, 100 trials per cue level in each frozen evaluation.** Values give the percentage of trials on which the robot chose the effective action. Local cell reserves and compartment state persist across trials. Only the global energy and fatigue reset.
 
 | Effective action | Starting λ | High before | High after | Low before | Low after |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Offer help | 0 | 28% | 25% | 28% | 24% |
-| Offer help | 0.65 | 29% | 100% | 30% | 34% |
-| Listen | 0 | 39% | 33% | 27% | 35% |
-| Listen | 0.65 | 39% | 100% | 31% | 47% |
+| Offer help | 0 | 24% | 30% | 27% | 30% |
+| Offer help | 0.65 | 28% | 99% | 27% | 29% |
+| Listen | 0 | 40% | 30% | 32% | 39% |
+| Listen | 0.65 | 44% | 99% | 27% | 35% |
+
+To reproduce the earlier point-cell baseline, pass `--version 2` to both calibration and the behavior test and use a separate output directory. The [v2 report](https://github.com/davenport22acc/artificial-robot-brain/blob/eba6a648a59773ee19ce5e11ce8cb1f96ddfbbaf/README.md#learning-in-a-scripted-world) records the historical comparison.
 
 Low-cue behavior still varies. The zero-coupling control changes both the neural projection and the reward definition. Further experiments should separate those two interventions. These tests establish neither human benefit nor subjective feeling.
 
@@ -311,7 +338,7 @@ Use a bearer token in the Authorization header. Interactive API documentation is
 
 ## 5. Research experiments
 
-The paired simulation above is the first wiring check. The following experiments are planned.
+The scripted comparison tests a subset of Experiment A. Human-interaction studies remain proposed.
 
 ### Experiment A: Does the artificial brain develop functional empathy?
 

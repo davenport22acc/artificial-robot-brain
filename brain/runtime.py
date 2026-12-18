@@ -30,7 +30,7 @@ def save(brain, path):
         )
     }
     metadata.update(
-        version=2,
+        version=brain.version,
         rng=brain.rng.bit_generator.state,
         exc_decay=brain.cells.exc_decay,
         inh_decay=brain.cells.inh_decay,
@@ -43,7 +43,10 @@ def save(brain, path):
             weights=brain.weights,
             social_edges=brain.social_edges,
             eligibility=brain.eligibility if brain.pending else np.empty(0),
-            **{name: getattr(brain.cells, name) for name in ("v", "u", "exc", "inh")},
+            **{
+                name: getattr(brain.cells, name)
+                for name in brain.cells.checkpoint_fields
+            },
         )
     os.replace(temp, path)
 
@@ -51,9 +54,10 @@ def save(brain, path):
 def load(path):
     with np.load(path, allow_pickle=False) as data:
         meta = json.loads(str(data["metadata"]))
-        if meta["version"] != 2:
+        if meta["version"] not in (2, 3):
             raise ValueError("Incompatible checkpoint")
         brain = AdaptiveBrain(
+            version=meta["version"],
             energy=meta["energy"],
             fatigue=meta["fatigue"],
             coupling=meta["coupling"],
@@ -62,11 +66,17 @@ def load(path):
         for name in ("history", "pending", "ms", "rates", "last_action"):
             setattr(brain, name, meta[name])
         brain.rng.bit_generator.state = meta["rng"]
-        for key in ("weights", "social_edges", "v", "u", "exc", "inh"):
+        for key in ("weights", "social_edges", *brain.cells.checkpoint_fields):
             owner = brain if key in ("weights", "social_edges") else brain.cells
             value = data[key]
             if value.shape != getattr(owner, key).shape or not np.isfinite(value).all():
                 raise ValueError(f"Invalid {key} in checkpoint")
+            if key == "reserve" and ((value < 0) | (value > 1)).any():
+                raise ValueError("Invalid cell reserve")
+            if key == "refractory" and (
+                value.dtype.kind != "i" or ((value < 0) | (value > 2)).any()
+            ):
+                raise ValueError("Invalid refractory timer")
             setattr(owner, key, value)
         if brain.pending:
             brain.eligibility = data["eligibility"]

@@ -87,8 +87,12 @@ if __name__ == "__main__":
     parser.add_argument("--model", default="tiny")
     parser.add_argument("--site", choices=SITES, default="P7")
     parser.add_argument("--cyton", type=Path)
-    parser.add_argument("--out", type=Path, default=Path("data/training"))
+    parser.add_argument("--out", type=Path)
     args = parser.parse_args()
+    if args.out is None:
+        args.out = Path("data/training" if args.cyton else "data/public-v3")
+    if args.cyton and args.out.resolve() == Path("data/public-v3").resolve():
+        parser.error("Choose a separate output directory for the legacy Cyton workflow")
     args.out.mkdir(exist_ok=True, parents=True)
     if (args.out / "personal.npz").exists() and args.cyton is None:
         parser.error(

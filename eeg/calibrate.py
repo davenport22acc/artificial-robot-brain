@@ -27,6 +27,10 @@ def match(predictions, library, grid):
 def configure(brain, path, embedding=None):
     """Use a fixed calibration or condition dynamics on one new UBM window."""
     with np.load(path, allow_pickle=False) as data:
+        if int(data.get("version", 2)) != brain.version:
+            raise ValueError("Calibration and neuron model versions must match")
+        if brain.version == 3 and str(data.get("source", "")) != "public":
+            raise ValueError("V3 requires a public EEG calibration")
         if embedding is None:
             decay = data["decay"]
         else:
@@ -43,25 +47,33 @@ def configure(brain, path, embedding=None):
         brain.cells.exc_decay, brain.cells.inh_decay = map(float, decay)
 
 
-def profile(seed, decay):
-    brain = AdaptiveBrain(seed=seed)
+def profile(seed, decay, version=3):
+    brain = AdaptiveBrain(seed=seed, version=version)
     brain.cells.exc_decay, brain.cells.inh_decay = decay
     brain.simulate(1000)
     _, trace = brain.simulate(8000, record=True)
     return spectrum(trace["proxy"].astype(float), 1000)[0]
 
 
-def calibrate(folder):
-    library = np.array([[profile(seed, d) for seed in (2, 7)] for d in GRID]).mean(1)
-    for stage in ("public", "personal"):
+def calibrate(folder, version=3, personal=False):
+    if personal and version != 2:
+        raise ValueError(
+            "Personal calibration is available only in the legacy v2 pipeline"
+        )
+    library = np.array(
+        [[profile(seed, d, version) for seed in (2, 7)] for d in GRID]
+    ).mean(1)
+    for stage in ("public", "personal") if personal else ("public",):
         path = folder / f"{stage}.npz"
         if stage == "personal" and not path.exists():
             break
         with np.load(path, allow_pickle=False) as data:
+            if version == 3 and str(data.get("source", "")) != "public":
+                raise ValueError("Regenerate the public projection with eeg.train")
             # Select with training predictions only, then evaluate on an unseen noise seed.
             decay = match(data["predictions"], library, GRID).mean(0)
-            measured = profile(31, decay)
-            baseline = profile(31, DEFAULT)
+            measured = profile(31, decay, version)
+            baseline = profile(31, DEFAULT, version)
             error = np.mean(abs(measured - data["test_target"]))
             base_error = np.mean(abs(baseline - data["test_target"]))
             print(
@@ -76,6 +88,7 @@ def calibrate(folder):
             np.savez(
                 folder / f"{stage}_circuit.npz",
                 **data,
+                version=version,
                 decay=decay,
                 grid=GRID,
                 library=library,
@@ -84,27 +97,36 @@ def calibrate(folder):
             )
 
 
-def compare(folder):
+def compare(folder, version=3, personal=False):
     """Fixed-seed sensitivity check against the same held-out profile."""
-    with np.load(folder / "personal_circuit.npz", allow_pickle=False) as d:
-        target = d["test_target"]
-        personal = d["decay"]
     with np.load(folder / "public_circuit.npz", allow_pickle=False) as d:
-        public = d["decay"]
-    for name, pair in (
-        ("default", DEFAULT),
-        ("public", public),
-        ("personal", personal),
-    ):
-        errors = [np.mean(abs(profile(seed, pair) - target)) for seed in range(31, 41)]
+        target = d["test_target"]
+        pairs = {"default": DEFAULT, "public": d["decay"]}
+    if personal:
+        if version != 2:
+            raise ValueError("Personal comparison requires the legacy v2 pipeline")
+        with np.load(folder / "personal_circuit.npz", allow_pickle=False) as d:
+            target = d["test_target"]
+            pairs["personal"] = d["decay"]
+    for name, pair in pairs.items():
+        errors = [
+            np.mean(abs(profile(seed, pair, version) - target))
+            for seed in range(31, 41)
+        ]
         print(name, "MAE", np.mean(errors), "SD", np.std(errors))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--out", type=Path, default=Path("data/training"))
+    parser.add_argument("--out", type=Path, default=Path("data/public-v3"))
     parser.add_argument("--compare", action="store_true")
+    parser.add_argument("--version", type=int, choices=(2, 3), default=3)
+    parser.add_argument(
+        "--personal",
+        action="store_true",
+        help="Explicit opt-in for archived v2 sessions only",
+    )
     args = parser.parse_args()
-    calibrate(args.out)
+    calibrate(args.out, args.version, args.personal)
     if args.compare:
-        compare(args.out)
+        compare(args.out, args.version, args.personal)

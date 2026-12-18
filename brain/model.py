@@ -9,12 +9,12 @@ COST = {"listen": 0.0, "offer_help": 0.04, "recharge": -0.15}
 
 
 class SpikingCore:
-    def __init__(self, seed=7, coupling=1.0, energy=0.85):
+    def __init__(self, seed=7, coupling=1.0, energy=0.85, *, cell_type=Neurons):
         if not (0 <= coupling <= 1 and 0 <= energy <= 1):
             raise ValueError("coupling and energy must be in [0, 1]")
         self.rng = np.random.default_rng(seed)
         self.weights = connect(self.rng, coupling)
-        self.cells = Neurons(INHIBITORY, self.rng)
+        self.cells = cell_type(INHIBITORY, self.rng)
         self.energy = energy
         self.ms = 0
         self.last_action = None
@@ -34,10 +34,12 @@ class SpikingCore:
         drive = self.drive(distress, modulation)
         spikes = np.empty((duration, N), dtype=bool)
         trace = {}
+        # Terminal events at the end of each step drive presynaptic learning.
+        self.memory_events = np.empty((duration, len(MEMORY)))
         if record:
             trace = {
                 k: np.empty((duration, N), dtype=np.float32)
-                for k in ("v", "exc", "inh")
+                for k in ("exc", "inh", *self.cells.trace_fields)
             }
             trace["ms"] = self.ms + np.arange(1, duration + 1)
             trace["spikes"] = spikes
@@ -46,8 +48,10 @@ class SpikingCore:
                 trace["exc"][t] = self.cells.exc
                 trace["inh"][t] = self.cells.inh
             spikes[t] = self.cells.step(drive + self.rng.normal(0, 2, N), self.weights)
+            self.memory_events[t] = getattr(self.cells, "release", spikes[t])[MEMORY]
             if record:
-                trace["v"][t] = self.cells.v
+                for key in self.cells.trace_fields:
+                    trace[key][t] = getattr(self.cells, key)
         self.ms += duration
         self.rates = {
             k: round(float(spikes[:, group].mean() * 1000), 3)
@@ -62,12 +66,12 @@ class SpikingCore:
         pre = np.zeros(len(MEMORY))
         target = ACTIONS[action]
         eligibility = np.zeros((len(MEMORY), target.stop - target.start))
-        for row in spikes:
+        for row, arrivals in zip(spikes, self.memory_events, strict=True):
             eligibility *= 0.998
             if row[target].any():
                 eligibility[:, row[target]] += pre[:, None]
             pre *= 0.95
-            pre += row[MEMORY]
+            pre += arrivals
         self.eligibility = np.minimum(eligibility / 12, 1.0)
 
     def reinforce(self, reward, gain=0.45):
