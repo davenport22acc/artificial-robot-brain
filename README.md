@@ -2,6 +2,8 @@
 
 # Artificial Robot Brain
 
+**[Live Demo · artificial-robot-brain.vercel.app](https://artificial-robot-brain.vercel.app/)**
+
 **Can one person’s brain activity change whether a robot offers help?**
 
 [![Spiking circuit](https://img.shields.io/badge/spiking_neurons-300-14594d?style=flat-square)](brain/circuits.py)
