@@ -1,0 +1,18 @@
+{
+  "framework": null,
+  "rewrites": [
+    { "source": "/state", "destination": "/api/proxy?route=state" },
+    { "source": "/layout", "destination": "/api/proxy?route=layout" },
+    { "source": "/activity", "destination": "/api/proxy?route=activity" },
+    { "source": "/health", "destination": "/api/proxy?route=health" },
+    { "source": "/observe", "destination": "/api/proxy?route=observe" },
+    { "source": "/outcome", "destination": "/api/proxy?route=outcome" },
+    { "source": "/coupling", "destination": "/api/proxy?route=coupling" },
+    { "source": "/compare", "destination": "/api/proxy?route=compare" },
+    { "source": "/", "destination": "/web/index.html" },
+    { "source": "/demo", "destination": "/web/demo.html" },
+    { "source": "/demo.html", "destination": "/web/demo.html" },
+    { "source": "/emotion.html", "destination": "/web/emotion.html" },
+    { "source": "/emotion-results.json", "destination": "/web/emotion-results.json" }
+  ]
+}

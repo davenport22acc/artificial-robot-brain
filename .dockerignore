@@ -1,0 +1,13 @@
+.venv
+.git
+data
+voice
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.env*
+*.blend
+tests
+experiments
+docs
+mazed/brain3d

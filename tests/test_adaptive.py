@@ -89,6 +89,7 @@ def test_service_contract(tmp_path, monkeypatch):
     monkeypatch.setenv("BRAIN_PATH", str(tmp_path / "live.npz"))
     monkeypatch.delenv("BRAIN_CALIBRATION", raising=False)
     with TestClient(create_app()) as client:
+        assert client.get("/health").json() == {"ok": True}
         assert client.get("/state").status_code in (401, 403)
         client.headers.update({"Authorization": "Bearer demo"})
         assert client.post("/coupling", json={"value": 2}).status_code == 422

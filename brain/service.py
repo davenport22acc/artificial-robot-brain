@@ -111,6 +111,11 @@ def create_app():
 
     app = FastAPI(title="Adaptive robot brain", lifespan=lifespan)
     app.include_router(api)
+
+    @app.get("/health")
+    def health():
+        return {"ok": True}
+
     if WEB.is_dir():
         app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
     return app
