@@ -23,7 +23,7 @@ COPY eeg ./eeg
 COPY mazed ./mazed
 COPY --from=web-build /src/public ./web
 COPY deploy/start.sh ./deploy/start.sh
-RUN chmod +x /app/deploy/start.sh
+RUN sed -i 's/\r$//' /app/deploy/start.sh && chmod +x /app/deploy/start.sh
 
 ENV PORT=8080 \
     BRAIN_PATH=/data/robot.npz \

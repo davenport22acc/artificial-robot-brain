@@ -21,7 +21,13 @@ def test_static_build_publishes_only_the_hosted_demo(tmp_path):
     assert '<meta name="stage-mode" content="hosted">' in index
     assert 'src="/brain3d/stage-ui.js"' in index
     assert (output / "brain3d/stage-replay.js").is_file()
-    for asset in ("neuron.png", "eeg-headset.glb", "robot-brain.glb", "stage.css"):
+    for asset in (
+        "neuron.png",
+        "eeg-headset.glb",
+        "robot-brain.glb",
+        "robot-brain-lite.glb",
+        "stage.css",
+    ):
         assert (output / "brain3d" / asset).is_file()
     assert (output / "brain3d/THREE-LICENSE.txt").is_file()
     assert (output / "legacy/index.html").read_bytes() == (

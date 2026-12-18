@@ -219,7 +219,8 @@ async function initialize() {
         renderer.setClearColor(0x000000, 0);
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
         renderer.toneMappingExposure = 1.0;
-        const gltf = await new GLTFLoader().loadAsync('/brain3d/robot-brain.glb');
+        const hosted = document.querySelector('meta[name="stage-mode"]')?.content === 'hosted';
+        const gltf = await new GLTFLoader().loadAsync('/brain3d/' + (hosted ? 'robot-brain-lite.glb' : 'robot-brain.glb'));
         pivot.add(gltf.scene);
         gltf.scene.traverse(obj => {
             if (!obj.isMesh) return;
